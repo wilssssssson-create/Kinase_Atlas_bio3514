@@ -1,0 +1,14 @@
+.git
+.env
+.venv
+.quarto
+**/__pycache__
+frontend/node_modules
+frontend/dist
+docs
+*.qmd
+*.pdf
+/proposal-sunyiming.html
+*.zip
+*.dump
+.local

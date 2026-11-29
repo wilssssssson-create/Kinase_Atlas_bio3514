@@ -1,0 +1,7 @@
+*.pdf binary
+*.png binary
+*.mp4 binary
+*.gz binary
+/data/uniprot.tsv -text whitespace=-blank-at-eol
+/docs/*-results.txt whitespace=-blank-at-eol,-blank-at-eof
+/docs/query-plans.txt whitespace=-blank-at-eol

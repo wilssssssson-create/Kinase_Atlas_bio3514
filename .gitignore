@@ -1,0 +1,12 @@
+.env
+.venv/
+node_modules/
+frontend/dist/
+__pycache__/
+*.py[cod]
+.quarto/
+docs/.quarto/
+*.dump
+*.zip
+.DS_Store
+.local/

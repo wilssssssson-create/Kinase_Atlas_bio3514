@@ -1,0 +1,87 @@
+Pager usage is off.
+                                                                 version                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+(1 row)
+
+ANALYZE
+PDK1 alias search | lower(alias) = pdk1
+                                                          QUERY PLAN                                                          
+------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using gene_alias_lookup on gene_alias  (cost=1.30..9.32 rows=1 width=8) (actual time=0.028..0.029 rows=1 loops=1)
+   Index Cond: (lower(alias) = 'pdk1'::text)
+   Filter: (batch_id = $1)
+   Buffers: shared hit=4
+   InitPlan 1 (returns $1)
+     ->  Aggregate  (cost=1.01..1.02 rows=1 width=8) (actual time=0.009..0.009 rows=1 loops=1)
+           Buffers: shared hit=1
+           ->  Seq Scan on import_batch  (cost=0.00..1.01 rows=1 width=8) (actual time=0.004..0.004 rows=1 loops=1)
+                 Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=60
+ Planning Time: 0.327 ms
+ Execution Time: 0.088 ms
+(13 rows)
+
+Dual GO with partial B-tree | output by accession
+                                                                                  QUERY PLAN                                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ HashSetOp Intersect  (cost=0.29..137.47 rows=410 width=36) (actual time=0.571..0.588 rows=344 loops=1)
+   Buffers: shared hit=16
+   ->  Append  (cost=0.29..131.40 rows=2426 width=36) (actual time=0.014..0.399 rows=2422 loops=1)
+         Buffers: shared hit=16
+         ->  Subquery Scan on "*SELECT* 2"  (cost=0.29..34.52 rows=663 width=11) (actual time=0.013..0.096 rows=641 loops=1)
+               Buffers: shared hit=7
+               ->  Index Only Scan using annotation_go_positive on annotation  (cost=0.29..27.89 rows=663 width=7) (actual time=0.012..0.061 rows=641 loops=1)
+                     Index Cond: (go_id = 'GO:0005524'::text)
+                     Heap Fetches: 0
+                     Buffers: shared hit=7
+         ->  Subquery Scan on "*SELECT* 1"  (cost=0.29..84.75 rows=1763 width=11) (actual time=0.006..0.197 rows=1781 loops=1)
+               Buffers: shared hit=9
+               ->  Index Only Scan using annotation_go_positive on annotation annotation_1  (cost=0.29..67.12 rows=1763 width=7) (actual time=0.005..0.105 rows=1781 loops=1)
+                     Index Cond: (go_id = 'GO:0004674'::text)
+                     Heap Fetches: 8
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=38
+ Planning Time: 0.202 ms
+ Execution Time: 0.615 ms
+(20 rows)
+
+BEGIN
+DROP INDEX
+Dual GO without partial B-tree | full GO FK index available
+                                                                     QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ HashSetOp Intersect  (cost=9.43..2999.76 rows=410 width=36) (actual time=2.854..2.961 rows=344 loops=1)
+   Buffers: shared hit=930
+   ->  Append  (cost=9.43..2993.70 rows=2426 width=36) (actual time=0.088..2.517 rows=2422 loops=1)
+         Buffers: shared hit=930
+         ->  Subquery Scan on "*SELECT* 2"  (cost=9.43..1252.56 rows=663 width=11) (actual time=0.088..0.769 rows=641 loops=1)
+               Buffers: shared hit=511
+               ->  Bitmap Heap Scan on annotation  (cost=9.43..1245.93 rows=663 width=7) (actual time=0.087..0.734 rows=641 loops=1)
+                     Recheck Cond: (go_id = 'GO:0005524'::text)
+                     Filter: ((withdrawn_batch_id IS NULL) AND (NOT is_negative))
+                     Heap Blocks: exact=509
+                     Buffers: shared hit=511
+                     ->  Bitmap Index Scan on annotation_go_fk  (cost=0.00..9.26 rows=663 width=0) (actual time=0.042..0.043 rows=641 loops=1)
+                           Index Cond: (go_id = 'GO:0005524'::text)
+                           Buffers: shared hit=2
+         ->  Subquery Scan on "*SELECT* 1"  (cost=25.97..1729.01 rows=1763 width=11) (actual time=0.119..1.597 rows=1781 loops=1)
+               Buffers: shared hit=419
+               ->  Bitmap Heap Scan on annotation annotation_1  (cost=25.97..1711.38 rows=1763 width=7) (actual time=0.118..1.409 rows=1781 loops=1)
+                     Recheck Cond: (go_id = 'GO:0004674'::text)
+                     Filter: ((withdrawn_batch_id IS NULL) AND (NOT is_negative))
+                     Rows Removed by Filter: 1
+                     Heap Blocks: exact=416
+                     Buffers: shared hit=419
+                     ->  Bitmap Index Scan on annotation_go_fk  (cost=0.00..25.53 rows=1765 width=0) (actual time=0.086..0.087 rows=1782 loops=1)
+                           Index Cond: (go_id = 'GO:0004674'::text)
+                           Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=7
+ Planning Time: 0.135 ms
+ Execution Time: 3.017 ms
+(29 rows)
+
+ROLLBACK

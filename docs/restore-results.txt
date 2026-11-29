@@ -1,0 +1,28 @@
+BIO3514 | PostgreSQL custom dump and restore
+pg_dump (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+
+Source and restored counts
+   db   | proteins | genes | annotations | batches | rejections | users 
+--------+----------+-------+-------------+---------+------------+-------
+ kinase |      625 |   624 |       49625 |       1 |         46 |     1
+(1 row)
+
+          db          | proteins | genes | annotations | batches | rejections | users 
+----------------------+----------+-------+-------------+---------+------------+-------
+ kinase_recovery_test |      625 |   624 |       49625 |       1 |         46 |     1
+(1 row)
+
+Restored raw SQL output Q1-Q6 is byte-for-byte identical.
+
+Additional run with a dedicated set and two explicit fixture members
+            db             |       name        | members |      source_ids      
+---------------------------+-------------------+---------+----------------------
+ kinase_backup_source_test | Backup QA fixture |       2 | HGNC:6871, HGNC:8809
+(1 row)
+
+            db             |       name        | members |      source_ids      
+---------------------------+-------------------+---------+----------------------
+ kinase_backup_target_test | Backup QA fixture |       2 | HGNC:6871, HGNC:8809
+(1 row)
+
+The source and restored membership, stable IDs and Q1-Q6 output match.

@@ -1,0 +1,1673 @@
+openapi: 3.0.3
+info:
+  title: Kinase Atlas API
+  version: 1.0.0
+  description: BIO3514 P01。公开数据来自冻结快照。候选集合需要维护者登录，且按归属检查。
+servers:
+- url: /api/v1
+  description: 与 React 同源的 Nginx 入口
+tags:
+- name: 公开查询
+- name: 候选集合
+- name: 会话
+- name: 数据溯源
+paths:
+  /health:
+    get:
+      tags:
+      - 公开查询
+      summary: 数据库连通性
+      security: []
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+        '500':
+          $ref: '#/components/responses/Internal'
+  /summary:
+    get:
+      tags:
+      - 公开查询
+      summary: 当前快照规模
+      security: []
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Summary'
+              example:
+                proteins: 625
+                genes: 624
+                annotations: 49625
+                terms: 3960
+                negative_annotations: 50
+                batch_id: 1
+                uniprot_version: '2026_04'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /genes:
+    get:
+      tags:
+      - 公开查询
+      summary: 检索已映射基因
+      description: 一个条目对应一个基因。按 symbol、id 升序。
+      security: []
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 80
+          example: PDK1
+        description: 符号、别名、稳定 ID、accession 或条目名，忽略大小写的精确匹配。
+      - in: query
+        name: go
+        schema: &id003
+          type: string
+          pattern: ^GO:[0-9]{7}$
+          example: GO:0004674
+        description: 限定直接正向 GO 术语。
+      - in: query
+        name: species
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,8}$
+          example: '9606'
+        description: NCBI Taxon ID。
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenePage'
+              example:
+                items:
+                - &id009
+                  id: 332
+                  namespace: HGNC
+                  source_id: HGNC:8809
+                  symbol: PDK1
+                  taxon_id: 9606
+                  aliases: &id007
+                  - PDHK1
+                  accessions: &id008
+                  - Q15118
+                - id: 31
+                  namespace: HGNC
+                  source_id: HGNC:8816
+                  symbol: PDPK1
+                  taxon_id: 9606
+                  aliases:
+                  - PDK1
+                  accessions:
+                  - O15530
+                total: 2
+                page: 1
+                page_size: 20
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /go-terms:
+    get:
+      tags:
+      - 公开查询
+      summary: 查找 GO 术语
+      description: GO ID 精确或名称子串搜索。按 GO ID 升序。
+      security: []
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 80
+        description: GO ID 或术语名称。
+      - in: query
+        name: aspect
+        schema: &id002
+          type: string
+          enum:
+          - BP
+          - CC
+          - MF
+        description: GO 类别。
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermPage'
+              example:
+                items:
+                - go_id: GO:0004674
+                  label: protein serine/threonine kinase activity
+                  aspect: MF
+                  is_obsolete: false
+                total: 1
+                page: 1
+                page_size: 20
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /proteins:
+    get:
+      tags:
+      - 公开查询
+      summary: 取 GO 蛋白质交集
+      description: 只计直接正向注释，按 accession 去重和排序。
+      security: []
+      parameters:
+      - in: query
+        name: go_all
+        schema:
+          type: string
+          example: GO:0004674,GO:0005524
+        description: 逗号分隔的一个或两个 GO ID。
+        required: true
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProteinPage'
+              example:
+                items:
+                - accession: O00141
+                  entry_name: SGK1_HUMAN
+                  protein_name: Serine/threonine-protein kinase Sgk1
+                  taxon_id: 9606
+                total: 344
+                page: 1
+                page_size: 20
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /proteins/{accession}:
+    get:
+      tags:
+      - 公开查询
+      summary: 读取蛋白质与映射
+      security: []
+      parameters:
+      - &id001
+        in: path
+        name: accession
+        schema: &id004
+          type: string
+          pattern: ^[A-Z0-9]{6}([A-Z0-9]{4})?$
+          example: P28482
+        description: UniProtKB 主 accession。
+        required: true
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProteinDetail'
+              example:
+                accession: P28482
+                entry_name: MK01_HUMAN
+                protein_name: Mitogen-activated protein kinase 1
+                taxon_id: 9606
+                scientific_name: Homo sapiens
+                batch_id: 1
+                uniprot_version: '2026_04'
+                genes:
+                - id: 433
+                  namespace: HGNC
+                  source_id: HGNC:6871
+                  symbol: MAPK1
+                  taxon_id: 9606
+                  aliases:
+                  - ERK2
+                  - PRKM1
+                  - PRKM2
+                  accessions:
+                  - P28482
+                  mapping_rule: UniProtKB HGNC xref
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /proteins/{accession}/annotations:
+    get:
+      tags:
+      - 公开查询
+      summary: 蛋白质的 GO 证据
+      description: 按 GO 类别、证据代码、参考来源及内部记录 ID 升序，缺失值录为 null。
+      security: []
+      parameters:
+      - *id001
+      - in: query
+        name: aspect
+        schema: *id002
+        description: GO 类别。
+      - in: query
+        name: go
+        schema: *id003
+        description: 精确 GO ID。
+      - in: query
+        name: evidence
+        schema:
+          type: string
+          pattern: ^[A-Z]{2,4}$
+        description: GO 证据代码。
+      - in: query
+        name: reference
+        schema:
+          type: string
+          maxLength: 100
+        description: 参考来源 ID。
+      - in: query
+        name: polarity
+        schema:
+          type: string
+          enum:
+          - all
+          - positive
+          - negative
+          default: all
+        description: 注释方向，negative 表示 NOT。
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnotationPage'
+              example:
+                items:
+                - id: 17690
+                  source_key: UniProtKB:P28482!237941407
+                  accession: P28482
+                  go_id: GO:0010759
+                  label: positive regulation of macrophage chemotaxis
+                  aspect: BP
+                  relation: acts_upstream_of
+                  is_negative: false
+                  evidence_code: IGI
+                  eco_id: ECO:0000316
+                  reference_id: PMID:26754294
+                  assigned_by: ARUK-UCL
+                  evidence_date: '2020-03-20'
+                  batch_id: 1
+                  quickgo_version: 2026-07-28 10:08
+                  ontology_version: http://purl.obolibrary.org/obo/go/releases/2026-11-21/extensions/go-plus.owl
+                  with_from:
+                  - connectedXrefs:
+                    - db: UniProtKB
+                      id: P27361
+                  extensions: null
+                total: 326
+                page: 1
+                page_size: 20
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /statistics:
+    get:
+      tags:
+      - 公开查询
+      summary: 汇总 GO 证据
+      description: 注释按行计数，蛋白质数按 accession 去重。按分组代码升序。
+      security: []
+      parameters:
+      - in: query
+        name: group
+        schema:
+          type: string
+          enum:
+          - aspect
+          - evidence
+          default: aspect
+        description: 分组字段。
+      - in: query
+        name: accession
+        schema: *id004
+        description: 限定单个蛋白质。
+      - in: query
+        name: aspect
+        schema: *id002
+        description: 筛选 GO 类别。
+      - in: query
+        name: include_negative
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+          default: 'false'
+        description: 是否包含 NOT 记录。
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statistics'
+              example:
+                group: aspect
+                filters:
+                  include_negative: false
+                  accession: null
+                  aspect: null
+                items:
+                - category: BP
+                  annotation_count: 12548
+                  protein_count: 609
+                - category: CC
+                  annotation_count: 13267
+                  protein_count: 609
+                - category: MF
+                  annotation_count: 23760
+                  protein_count: 623
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /auth/session:
+    get:
+      tags:
+      - 会话
+      summary: 读取当前会话
+      security: []
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              example:
+                username: null
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags:
+      - 会话
+      summary: 开启维护者会话
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WriteHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+            example:
+              username: maintainer
+              password: <本地生成的维护者密码>
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              example:
+                username: maintainer
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/Large'
+        '415':
+          $ref: '#/components/responses/Format'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags:
+      - 会话
+      summary: 注销会话
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WriteHeader'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              example:
+                username: null
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /gene-sets:
+    get:
+      tags:
+      - 候选集合
+      summary: 当前维护者的集合
+      description: 按创建时间和编号降序。
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneSetSummaryPage'
+              example:
+                items:
+                - id: 1
+                  name: 候选 A
+                  description: null
+                  created_at: '2026-11-29T14:47:03+08:00'
+                  member_count: 1
+                total: 1
+                page: 1
+                page_size: 20
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags:
+      - 候选集合
+      summary: 新建集合
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/WriteHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneSetInput'
+            example:
+              name: 候选 A
+              description: null
+      responses:
+        '201':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneSet'
+              example: &id005
+                id: 1
+                name: 候选 A
+                description: null
+                created_at: '2026-11-29T14:47:03+08:00'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/Large'
+        '415':
+          $ref: '#/components/responses/Format'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /gene-sets/{set_id}:
+    get:
+      tags:
+      - 候选集合
+      summary: 读取集合元数据
+      security:
+      - sessionCookie: []
+      parameters:
+      - &id006
+        in: path
+        name: set_id
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        description: 数据库中的正整数编号。
+        required: true
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneSet'
+              example: *id005
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    patch:
+      tags:
+      - 候选集合
+      summary: 保存名称和说明
+      security:
+      - sessionCookie: []
+      parameters:
+      - *id006
+      - $ref: '#/components/parameters/WriteHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneSetInput'
+            example:
+              name: 更新后的集合
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneSet'
+              example:
+                id: 1
+                name: 更新后的集合
+                description: null
+                created_at: '2026-11-29T14:47:03+08:00'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/Large'
+        '415':
+          $ref: '#/components/responses/Format'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags:
+      - 候选集合
+      summary: 删除集合及其成员关系
+      security:
+      - sessionCookie: []
+      parameters:
+      - *id006
+      - $ref: '#/components/parameters/WriteHeader'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                deleted: true
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /gene-sets/{set_id}/members:
+    get:
+      tags:
+      - 候选集合
+      summary: 读取集合成员
+      description: 按 symbol、id 升序。
+      security:
+      - sessionCookie: []
+      parameters:
+      - *id006
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberPage'
+              example:
+                items:
+                - id: 332
+                  namespace: HGNC
+                  source_id: HGNC:8809
+                  symbol: PDK1
+                  taxon_id: 9606
+                  aliases: *id007
+                  accessions: *id008
+                  added_at: '2026-11-29T14:47:03+08:00'
+                total: 1
+                page: 1
+                page_size: 20
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags:
+      - 候选集合
+      summary: 批量加入集合成员
+      description: 最多 100 个编号。必须全部能映射到当前快照。成员已存在时，返回成功及去重计数。
+      security:
+      - sessionCookie: []
+      parameters:
+      - *id006
+      - $ref: '#/components/parameters/WriteHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneIdInput'
+            example:
+              gene_ids:
+              - 332
+              - 332
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipResult'
+              example:
+                added: 1
+                already_present: 0
+                unique_requested: 1
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/Large'
+        '415':
+          $ref: '#/components/responses/Format'
+        '422':
+          $ref: '#/components/responses/Business'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /gene-sets/{set_id}/members/{gene_id}:
+    delete:
+      tags:
+      - 候选集合
+      summary: 移除一个集合成员
+      security:
+      - sessionCookie: []
+      parameters:
+      - *id006
+      - in: path
+        name: gene_id
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        description: 数据库中的正整数编号。
+        required: true
+      - $ref: '#/components/parameters/WriteHeader'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                deleted: true
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /gene-sets/{set_id}/comparison:
+    get:
+      tags:
+      - 候选集合
+      summary: 执行集合交、并、差运算
+      description: 按 symbol、id 升序。CSV 返回完整筛选结果，最多 10000 行。两个集合均须归当前账号所有。
+      security:
+      - sessionCookie: []
+      parameters:
+      - *id006
+      - in: query
+        name: other
+        schema: &id012
+          type: integer
+          format: int64
+          minimum: 1
+        description: 集合 B 编号。
+        required: true
+      - in: query
+        name: op
+        schema:
+          type: string
+          enum:
+          - intersection
+          - union
+          - a_minus_b
+          - b_minus_a
+          default: intersection
+        description: 集合运算。
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - json
+          - csv
+          default: json
+        description: 输出格式。
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenePage'
+              example:
+                items:
+                - *id009
+                total: 1
+                page: 1
+                page_size: 20
+            text/csv:
+              schema:
+                type: string
+              example: "gene_id,symbol,namespace,source_id,accessions\r\n332,PDK1,HGNC,HGNC:8809,Q15118\r\n"
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              description: CSV 下载时设置文件名。
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Business'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /import-batches:
+    get:
+      tags:
+      - 数据溯源
+      summary: 列出导入批次
+      description: 按批次编号降序。
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchPage'
+              example:
+                items:
+                - id: 1
+                  fingerprint: dad3ba46f6db6046501ae2acc442218627315e2c5bbe8614b9c3a348fe96cfa3
+                  acquired_at: '2026-11-29T14:44:27.651695+08:00'
+                  imported_at: '2026-11-29T14:47:03+08:00'
+                  input_annotations: 49670
+                  inserted_annotations: 49625
+                  updated_annotations: 0
+                  unchanged_annotations: 0
+                  duplicate_annotations: 0
+                  rejected_annotations: 45
+                  withdrawn_annotations: 0
+                  uniprot_version: '2026_04'
+                  rejected_mappings: 1
+                total: 1
+                page: 1
+                page_size: 20
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /import-batches/{batch_id}:
+    get:
+      tags:
+      - 数据溯源
+      summary: 批次详情与校验和
+      security: []
+      parameters:
+      - in: path
+        name: batch_id
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        description: 数据库中的正整数编号。
+        required: true
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchDetail'
+              example:
+                id: 1
+                fingerprint: dad3ba46f6db6046501ae2acc442218627315e2c5bbe8614b9c3a348fe96cfa3
+                acquired_at: '2026-11-29T14:44:27.651695+08:00'
+                imported_at: '2026-11-29T14:47:03+08:00'
+                input_annotations: 49670
+                inserted_annotations: 49625
+                updated_annotations: 0
+                unchanged_annotations: 0
+                duplicate_annotations: 0
+                rejected_annotations: 45
+                withdrawn_annotations: 0
+                rejection_count: 46
+                sources:
+                - batch_id: 1
+                  name: quickgo
+                  version: 2026-07-28 10:08
+                  url: https://www.ebi.ac.uk/QuickGO/services/annotation/search
+                  file_name: quickgo.jsonl.gz
+                  sha256: 89fe384123c4b3bce4c9f990ae5be063f3f36c821ca37687475b10933a24969c
+                  request_details:
+                    parameters:
+                      taxonId: 9606
+                      limit: 200
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /import-batches/{batch_id}/rejections:
+    get:
+      tags:
+      - 数据溯源
+      summary: 未映射及拒绝记录
+      description: 按拒绝记录编号升序。
+      security: []
+      parameters:
+      - in: path
+        name: batch_id
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        description: 数据库中的正整数编号。
+        required: true
+      - in: query
+        name: entity_type
+        schema:
+          type: string
+          enum:
+          - mapping
+          - annotation
+        description: 拒绝记录的类别。
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 返回成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RejectionPage'
+              example:
+                items:
+                - id: 1
+                  entity_type: mapping
+                  source_id: P12532
+                  reason: missing_or_ambiguous_gene_mapping
+                total: 1
+                page: 1
+                page_size: 20
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+      description: POST /auth/session 签发的 HttpOnly 会话 cookie。
+  parameters:
+    Page:
+      in: query
+      name: page
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100000
+        default: 1
+      description: 从 1 开始的页码。
+    PageSize:
+      in: query
+      name: page_size
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: 每页返回的记录数。
+    WriteHeader:
+      in: header
+      name: X-Requested-With
+      schema:
+        type: string
+        enum:
+        - KinaseAtlas
+      description: 写请求的同源标记。
+      required: true
+  responses:
+    Invalid:
+      description: 参数或分页格式错误。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: invalid_parameter
+              message: page_size 必须是 1–100 的整数。
+    Unauthorized:
+      description: 请先登录，或核对登录信息。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: authentication_required
+              message: 请先登录维护者账号。
+    Forbidden:
+      description: 集合归属或写请求标记校验失败。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: forbidden
+              message: 该集合属于另一维护者。
+    NotFound:
+      description: 记录不存在。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: not_found
+              message: 找不到请求的记录。
+    Conflict:
+      description: 当前维护者已有同名集合。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: duplicate_set
+              message: 已有同名集合。
+    Business:
+      description: 基因不在当前映射范围内，或结果超出导出上限。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: unknown_gene
+              message: 当前快照没有这些基因编号：99999999。本次未加入成员。
+    Large:
+      description: 请求体大于 32 KiB。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: request_entity_too_large
+              message: The data value transmitted exceeds the capacity limit.
+    Format:
+      description: 写入请求需要 application/json。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: unsupported_media_type
+              message: Did not attempt to load JSON data because the request Content-Type was not 'application/json'.
+    Internal:
+      description: 服务端无法处理。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: internal_error
+              message: 服务器暂时无法完成请求。
+  schemas:
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code: &id010
+              type: string
+            message: *id010
+    Health:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+    Summary:
+      type: object
+      required:
+      - proteins
+      - genes
+      - annotations
+      - terms
+      - negative_annotations
+      - batch_id
+      - uniprot_version
+      properties:
+        proteins: &id011
+          type: integer
+          format: int64
+          minimum: 0
+        genes: *id011
+        annotations: *id011
+        terms: *id011
+        negative_annotations: *id011
+        batch_id:
+          type: integer
+          format: int64
+          nullable: true
+        uniprot_version: &id016
+          type: string
+          nullable: true
+    Gene:
+      type: object
+      required:
+      - id
+      - namespace
+      - source_id
+      - symbol
+      - taxon_id
+      - aliases
+      - accessions
+      properties:
+        id: *id012
+        namespace: &id013
+          type: string
+          enum:
+          - HGNC
+          - UniProtKB-gene
+        source_id: *id010
+        symbol: *id010
+        taxon_id: *id012
+        aliases: &id014
+          type: array
+          items: *id010
+        accessions: &id015
+          type: array
+          items: *id004
+    GeneMapping:
+      type: object
+      required:
+      - id
+      - namespace
+      - source_id
+      - symbol
+      - taxon_id
+      - aliases
+      - accessions
+      - mapping_rule
+      properties:
+        id: *id012
+        namespace: *id013
+        source_id: *id010
+        symbol: *id010
+        taxon_id: *id012
+        aliases: *id014
+        accessions: *id015
+        mapping_rule: *id010
+    Protein:
+      type: object
+      required:
+      - accession
+      - entry_name
+      - protein_name
+      - taxon_id
+      properties:
+        accession: *id004
+        entry_name: *id010
+        protein_name: *id010
+        taxon_id: *id012
+    ProteinDetail:
+      type: object
+      required:
+      - accession
+      - entry_name
+      - protein_name
+      - taxon_id
+      - scientific_name
+      - batch_id
+      - uniprot_version
+      - genes
+      properties:
+        accession: *id004
+        entry_name: *id010
+        protein_name: *id010
+        taxon_id: *id012
+        scientific_name: *id010
+        batch_id: *id012
+        uniprot_version: *id010
+        genes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GeneMapping'
+    Annotation:
+      type: object
+      required:
+      - id
+      - source_key
+      - accession
+      - go_id
+      - label
+      - aspect
+      - relation
+      - is_negative
+      - evidence_code
+      - eco_id
+      - reference_id
+      - assigned_by
+      - evidence_date
+      - batch_id
+      - quickgo_version
+      - ontology_version
+      - with_from
+      - extensions
+      properties:
+        id: *id012
+        source_key: *id010
+        accession: *id004
+        go_id: *id003
+        label: *id010
+        aspect: *id002
+        relation: *id016
+        is_negative:
+          type: boolean
+        evidence_code: *id016
+        eco_id: *id016
+        reference_id: *id016
+        assigned_by: *id016
+        evidence_date:
+          type: string
+          format: date
+          nullable: true
+        batch_id: *id012
+        quickgo_version: *id010
+        ontology_version: *id010
+        with_from:
+          nullable: true
+        extensions:
+          nullable: true
+    Term:
+      type: object
+      required:
+      - go_id
+      - label
+      - aspect
+      - is_obsolete
+      properties:
+        go_id: *id003
+        label: *id010
+        aspect: *id002
+        is_obsolete:
+          type: boolean
+    Statistics:
+      type: object
+      required:
+      - group
+      - filters
+      - items
+      properties:
+        group:
+          type: string
+          enum:
+          - aspect
+          - evidence
+        filters:
+          type: object
+          required:
+          - include_negative
+          - accession
+          - aspect
+          properties:
+            include_negative:
+              type: boolean
+            accession: *id016
+            aspect: *id016
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - category
+            - annotation_count
+            - protein_count
+            properties:
+              category: *id016
+              annotation_count: *id011
+              protein_count: *id011
+    Session:
+      type: object
+      required:
+      - username
+      properties:
+        username: *id016
+    Login:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        username:
+          type: string
+          maxLength: 40
+        password:
+          type: string
+          format: password
+          maxLength: 200
+    GeneSet:
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - created_at
+      properties:
+        id: *id012
+        name: *id010
+        description: *id016
+        created_at: &id017
+          type: string
+          format: date-time
+    GeneSetSummary:
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - created_at
+      - member_count
+      properties:
+        id: *id012
+        name: *id010
+        description: *id016
+        created_at: *id017
+        member_count: *id011
+    GeneSetInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+      required:
+      - name
+    GeneIdInput:
+      type: object
+      required:
+      - gene_ids
+      properties:
+        gene_ids:
+          type: array
+          items: *id012
+          minItems: 1
+          maxItems: 100
+    Member:
+      type: object
+      required:
+      - id
+      - namespace
+      - source_id
+      - symbol
+      - taxon_id
+      - aliases
+      - accessions
+      - added_at
+      properties:
+        id: *id012
+        namespace: *id013
+        source_id: *id010
+        symbol: *id010
+        taxon_id: *id012
+        aliases: *id014
+        accessions: *id015
+        added_at: *id017
+    MembershipResult:
+      type: object
+      required:
+      - added
+      - already_present
+      - unique_requested
+      properties:
+        added: *id011
+        already_present: *id011
+        unique_requested: *id011
+    Deleted:
+      type: object
+      required:
+      - deleted
+      properties:
+        deleted:
+          type: boolean
+    Batch:
+      type: object
+      required:
+      - id
+      - fingerprint
+      - acquired_at
+      - imported_at
+      - input_annotations
+      - inserted_annotations
+      - updated_annotations
+      - unchanged_annotations
+      - duplicate_annotations
+      - rejected_annotations
+      - withdrawn_annotations
+      - uniprot_version
+      - rejected_mappings
+      properties:
+        id: *id012
+        fingerprint: &id018
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        acquired_at: *id017
+        imported_at: *id017
+        input_annotations: *id011
+        inserted_annotations: *id011
+        updated_annotations: *id011
+        unchanged_annotations: *id011
+        duplicate_annotations: *id011
+        rejected_annotations: *id011
+        withdrawn_annotations: *id011
+        uniprot_version: *id010
+        rejected_mappings: *id011
+    BatchDetail:
+      type: object
+      required:
+      - id
+      - fingerprint
+      - acquired_at
+      - imported_at
+      - input_annotations
+      - inserted_annotations
+      - updated_annotations
+      - unchanged_annotations
+      - duplicate_annotations
+      - rejected_annotations
+      - withdrawn_annotations
+      - rejection_count
+      - sources
+      properties:
+        id: *id012
+        fingerprint: *id018
+        acquired_at: *id017
+        imported_at: *id017
+        input_annotations: *id011
+        inserted_annotations: *id011
+        updated_annotations: *id011
+        unchanged_annotations: *id011
+        duplicate_annotations: *id011
+        rejected_annotations: *id011
+        withdrawn_annotations: *id011
+        rejection_count: *id011
+        sources:
+          type: array
+          items:
+            type: object
+            required:
+            - batch_id
+            - name
+            - version
+            - url
+            - file_name
+            - sha256
+            - request_details
+            properties:
+              batch_id: *id012
+              name:
+                type: string
+                enum:
+                - uniprot
+                - quickgo
+                - ontology
+              version: *id010
+              url: *id010
+              file_name: *id010
+              sha256: *id018
+              request_details:
+                type: object
+                additionalProperties: true
+    Rejection:
+      type: object
+      required:
+      - id
+      - entity_type
+      - source_id
+      - reason
+      properties:
+        id: *id012
+        entity_type:
+          type: string
+          enum:
+          - mapping
+          - annotation
+        source_id: *id016
+        reason: *id010
+    GenePage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Gene'
+        total: *id011
+        page: *id012
+        page_size: *id012
+    ProteinPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Protein'
+        total: *id011
+        page: *id012
+        page_size: *id012
+    AnnotationPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Annotation'
+        total: *id011
+        page: *id012
+        page_size: *id012
+    TermPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Term'
+        total: *id011
+        page: *id012
+        page_size: *id012
+    GeneSetSummaryPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GeneSetSummary'
+        total: *id011
+        page: *id012
+        page_size: *id012
+    MemberPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+        total: *id011
+        page: *id012
+        page_size: *id012
+    BatchPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Batch'
+        total: *id011
+        page: *id012
+        page_size: *id012
+    RejectionPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rejection'
+        total: *id011
+        page: *id012
+        page_size: *id012

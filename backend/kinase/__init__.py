@@ -1,0 +1,1 @@
+"""Kinase Atlas application package."""

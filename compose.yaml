@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_DB: kinase
+      POSTGRES_USER: kinase_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run python3 scripts/configure.py}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U kinase_admin -d kinase"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  init:
+    image: bio3514-kinase-backend:1.0
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: [python, -m, kinase.admin, bootstrap]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMIN_DATABASE_URL: postgresql://kinase_admin:${POSTGRES_PASSWORD}@db:5432/kinase
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run python3 scripts/configure.py}
+      MAINTAINER_USER: ${MAINTAINER_USER:-maintainer}
+      MAINTAINER_PASSWORD: ${MAINTAINER_PASSWORD:?run python3 scripts/configure.py}
+
+  backend:
+    image: bio3514-kinase-backend:1.0
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://kinase_web:${APP_DB_PASSWORD}@db:5432/kinase
+      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY:?run python3 scripts/configure.py}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+
+volumes:
+  pgdata:

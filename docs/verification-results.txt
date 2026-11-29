@@ -1,0 +1,55 @@
+Pager usage is off.
+Q1 | 歧义别名：候选基因粒度
+ symbol | source_id | accession 
+--------+-----------+-----------
+ PDK1   | HGNC:8809 | Q15118
+ PDPK1  | HGNC:8816 | O15530
+(2 rows)
+
+Q2 | MAPK1 的同一 GO 术语：证据粒度
+         source_key         | evidence_code |  reference_id  | assigned_by | is_negative 
+----------------------------+---------------+----------------+-------------+-------------
+ UniProtKB:P28482!237941412 | IBA           | GO_REF:0000033 | GO_Central  | f
+ UniProtKB:P28482!237941413 | IEA           | GO_REF:0000107 | Ensembl     | f
+ UniProtKB:P28482!237941414 | IDA           | PMID:15850461  | BHF-UCL     | f
+ UniProtKB:P28482!237941415 | IDA           | PMID:18794356  | UniProt     | f
+ UniProtKB:P28482!237941416 | IDA           | PMID:26996940  | ARUK-UCL    | f
+ UniProtKB:P28482!237941417 | IDA           | PMID:35831023  | UniProt     | f
+ UniProtKB:P28482!237941418 | IDA           | PMID:38503280  | UniProt     | f
+ UniProtKB:P28482!237941419 | IDA           | PMID:7588608   | GO_Central  | f
+(8 rows)
+
+Q3 | 两个直接正向术语：蛋白质粒度
+ proteins | includes_mapk1 
+----------+----------------
+      344 | t
+(1 row)
+
+Q4 | 比较按行计数与按蛋白质去重
+ aspect | evidence_rows | proteins 
+--------+---------------+----------
+ BP     |         12548 |      609
+ CC     |         13267 |      609
+ MF     |         23760 |      623
+(3 rows)
+
+Q5 | 手工集合：A 为 MAPK1、PDK1，B 为 PDK1、PDPK1
+  operation   |       genes        
+--------------+--------------------
+ a_minus_b    | MAPK1
+ intersection | PDK1
+ union        | MAPK1, PDK1, PDPK1
+(3 rows)
+
+Q6 | 导入结果与拒绝分类
+ id | input_annotations | inserted_annotations | rejected_annotations 
+----+-------------------+----------------------+----------------------
+  1 |             49670 |                49625 |                   45
+(1 row)
+
+ batch_id | entity_type |              reason               | count 
+----------+-------------+-----------------------------------+-------
+        1 | annotation  | unmapped_protein                  |    45
+        1 | mapping     | missing_or_ambiguous_gene_mapping |     1
+(2 rows)
+
