@@ -42,7 +42,7 @@ function App() {
   const protein = path.match(/^\/protein\/([A-Za-z0-9]+)$/)
   let component
   if (path === '/') component = <Search key={route} params={params} />
-  else if (protein) component = <Protein key={route} accession={protein[1].toUpperCase()} params={params} />
+  else if (protein) component = <Protein key={protein[1]} accession={protein[1].toUpperCase()} params={params} />
   else if (path === '/analysis') component = <Analysis key={route} params={params} />
   else if (path === '/sets') component = <Collections params={params} session={session} refreshSession={refreshSession} />
   else if (path === '/imports') component = <Imports params={params} />

@@ -29,3 +29,17 @@
 - 去重首先使用 QuickGO 行 ID。来源 ID 缺失时，SHA-256 覆盖 accession、GO ID、关系、NOT 标志、GO/ECO 证据代码、参考 ID、提供者、日期和上下文。来源 ID 相同时，字段值全同才合并。同一 ID 出现不同值时整批回滚。不同来源 ID 的证据分别保留，即使同一蛋白质、术语、证据代码和参考 ID 重复出现。
 - 业务集合手工取 A = {MAPK1, PDK1}，B = {PDK1, PDPK1}。交集为 {PDK1}，并集为 {MAPK1, PDK1, PDPK1}，A − B 为 {MAPK1}，B − A 为 {PDPK1}。[原生 SQL 输出](verification-results.txt)和集成测试核对上述结果。
 - `P28482` 在 GO:0004674 有 8 条直接正向证据。 `Q9Y6S9` 在 GO:0004672 有 3 条 NOT 与 0 条正向证据。`Q13670` 当前无证据。开放世界语义要求把注释缺失与显式否定区分开。
+
+## 可视化补充关系
+
+迁移 `003_visualization.sql` 在原目录之后应用。关系键均带批次，目录更新时，API 按当前批次匹配图谱。精确坐标为 1 起始闭区间，审计 JSON 只记录采集端点和来源属性。
+
+| 表 | 主键与数据 | 坐标及完整性 |
+|---|---|---|
+| `atlas_snapshot` | `batch_id` 引用底库批次，记录指纹、时间、各源版本 | 每批最多一个图谱快照，导入时核对底库指纹和文件哈希。 |
+| `atlas_chromosome` | `(batch_id, chromosome)` → `length_bp` | Ensembl 参考染色体长度。 |
+| `gene_locus` | `(batch_id, gene_id)` → Ensembl ID、染色体、坐标、方向、带型、canonical transcript | `(batch_id, ensembl_id)` 唯一。基因 ID 和该批次染色体均为外键。 |
+| `gene_exon` | `(batch_id, gene_id, ordinal)` → 起止 bp | 引用所在的基因区间。导入验证外显子落在基因范围。 |
+| `protein_profile` | `(batch_id, accession)` → 长度和序列 SHA-256 | 引用现有目录。摘要用于结构与残基编号匹配。 |
+| `protein_feature` | `(batch_id, accession, ordinal)` → 类别、起止 aa、说明、配体、证据 | 引用对应蛋白质档案。导入检查区域上界。 |
+| `protein_model` | `(batch_id, accession)` → 本地预测模型 ID、版本、平均置信度、文件和来源 | 只保存与该档案匹配的主条目全长模型。PDB 从经过 SHA-256 校验的本地文件读取。 |

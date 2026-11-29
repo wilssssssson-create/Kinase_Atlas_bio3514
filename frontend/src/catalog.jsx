@@ -1,5 +1,6 @@
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { aspects, day, num, url, useRequest } from './api'
+import ProteinAtlas from './protein-atlas'
 import { AspectSelect, GeneRows, Link, PageTitle, Pager, Router, State, Table } from './ui'
 
 export function Search({ params }) {
@@ -48,6 +49,7 @@ export function Search({ params }) {
       </form>
       <div className="sample-links"><span>试试</span>{['PDK1', 'MAPK1', 'P28482'].map(item => <Link className="chip code" key={item} to={url('/', { q: item, species })}>{item}</Link>)}
         <Link className="chip code" to={url('/', { go: 'GO:0004674', species })}>GO:0004674</Link>
+        <Link className="chip atlas-entry" to="/protein/P28482">查看 MAPK1 三维结构</Link>
         {(filters.q || filters.go) && <Link to="/" className="text-button">清空筛选</Link>}
       </div>
     </section>
@@ -72,12 +74,18 @@ function referenceLink(ref) {
 export function Protein({ accession, params }) {
   const navigate = useContext(Router)
   const details = useRequest('/proteins/' + accession)
-  const filters = Object.fromEntries(['aspect', 'evidence', 'go', 'reference', 'polarity', 'page'].map(key => [key, params.get(key) || '']))
+  const filters = useMemo(() => Object.fromEntries(['aspect', 'evidence', 'go', 'reference', 'polarity', 'page']
+    .map(key => [key, params.get(key) || ''])), [params])
   const [draft, setDraft] = useState(filters)
   const annotations = useRequest(url('/proteins/' + accession + '/annotations', filters))
   const from = params.get('from')
   const back = from?.startsWith('/') && !from.startsWith('//') && !from.includes('\\') ? from : '/'
   const path = '/protein/' + accession
+  const evidenceView = params.get('view') === 'evidence'
+  useEffect(() => { setDraft(filters) }, [filters])
+  useEffect(() => {
+    if (evidenceView && details.value) document.getElementById('go-evidence')?.scrollIntoView()
+  }, [details.value, evidenceView, filters.go])
   const field = key => ({ value: draft[key], onChange: event => setDraft({ ...draft, [key]: event.target.value }) })
 
   return <>
@@ -93,7 +101,9 @@ export function Protein({ accession, params }) {
           <td>{gene.mapping_rule}</td><td className="code">{gene.id}</td></tr>)}</Table>
         : <p className="state">当前批次未能建立可信的基因映射。</p>}
     </section>}</State>
-    <section className="panel">
+    {details.value && <ProteinAtlas accession={accession} initialTab={evidenceView ? 'cell' : 'structure'}
+      onEvidence={go => navigate(url(path, { from, go, aspect: 'CC', polarity: 'positive', view: 'evidence' }))} />}
+    <section className="panel" id="go-evidence">
       <div className="panel-heading"><div><h2>GO 注释证据</h2><p>表格逐条展示证据，同一术语可以出现多次。</p></div>
         {annotations.value && <span className="badge">{num(annotations.value.total)} 条证据</span>}</div>
       <form className="filter-form panel-form" onSubmit={event => {

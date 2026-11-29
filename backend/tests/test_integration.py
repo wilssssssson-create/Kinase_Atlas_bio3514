@@ -17,6 +17,7 @@ import psycopg
 
 from kinase.admin import put_user
 from kinase.app import create_app
+from kinase.atlas import import_atlas
 from kinase.ingest import import_snapshot
 
 PREFIX = "/api/v1"
@@ -298,6 +299,41 @@ class Integration(unittest.TestCase):
                 self.assertIsNone(conn.execute("SELECT 1 FROM current_annotation WHERE source_key=%s", (removed[0],)).fetchone())
                 self.assertEqual(conn.execute("SELECT duplicate_annotations FROM import_batch WHERE id=%s", (batch,)).fetchone()[0], 1)
             self.assertEqual(conn.execute("SELECT count(*) FROM import_batch").fetchone()[0], 1)
+
+    def test_25_visualization_alignment_and_bounds(self):
+        atlas = self.get("/proteins/P28482/visualization")
+        self.assertEqual(atlas["profile"]["length_aa"], 360)
+        self.assertEqual(atlas["model"]["model_id"], "AF-P28482-F1")
+        self.assertTrue(any((f["kind"], f["start_aa"], f["end_aa"]) == ("active", 149, 149)
+                            for f in atlas["features"]))
+        self.assertTrue(all(1 <= f["start_aa"] <= f["end_aa"] <= 360 for f in atlas["features"]))
+        locus = atlas["loci"][0]
+        self.assertEqual((locus["source_id"], locus["chromosome"], locus["strand"]), ("HGNC:6871", "22", -1))
+        self.assertEqual((locus["start_bp"], locus["end_bp"], len(locus["exons"])), (21755537, 21867680, 9))
+        self.assertTrue(all(locus["start_bp"] <= e["start_bp"] <= e["end_bp"] <= locus["end_bp"] for e in locus["exons"]))
+        self.assertEqual(atlas["locations"][0], {"go_id": "GO:0005829", "label": "cytosol", "evidence_count": 87})
+        evidence = self.get("/proteins/P28482/annotations?go=GO:0005829&aspect=CC&polarity=positive")
+        self.assertEqual(evidence["total"], atlas["locations"][0]["evidence_count"])
+
+    def test_26_structure_delivery_and_missing_location(self):
+        with self.client.get(PREFIX + "/proteins/P28482/structure") as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["Content-Encoding"], "gzip")
+            content = gzip.decompress(response.get_data())
+        self.assertEqual(sum(row.startswith(b"ATOM  ") and row[12:16].strip() == b"CA"
+                             for row in content.splitlines()), 360)
+        self.get("/proteins/Q13670/structure", 404)
+        self.assertEqual(self.get("/proteins/Q13670/visualization")["locations"], [])
+        self.assertEqual(self.get("/proteins/P12532/visualization")["loci"], [])
+
+    def test_27_visualization_import_is_idempotent_and_checks_catalogue(self):
+        directory = SNAPSHOT / "visual"
+        with psycopg.connect(self.admin) as conn:
+            batch = conn.execute("SELECT max(id) FROM import_batch").fetchone()[0]
+            self.assertEqual(import_atlas(conn, directory, batch)["visualization"], "unchanged_snapshot")
+            self.assertEqual(conn.execute("SELECT count(*) FROM protein_feature").fetchone()[0], 10201)
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                import_atlas(conn, directory, batch + 1)
 
 
 if __name__ == "__main__":

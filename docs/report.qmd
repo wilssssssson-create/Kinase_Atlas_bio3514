@@ -27,7 +27,7 @@ format:
 
 人类蛋白质激酶参与细胞信号传导、代谢调控等过程。查阅一个激酶的功能时，需要先处理基因名、别名、蛋白质条目和稳定标识符之间的对应，再阅读不同数据库提供者提交的 GO 证据。一个术语经常由多条注释支持，名称也可能指向不同基因。例如 `PDK1` 既是 `HGNC:8809` 的主符号，也是 `HGNC:8816` 的别名。如果搜索系统将名称作为唯一标识，会漏掉候选。若数据系统按“蛋白质＋术语”合并注释，会丢失文献和证据类型。
 
-Kinase Atlas 将一份冻结的 UniProtKB 和 QuickGO 子集导入 PostgreSQL，通过 React、Flask REST API 和 Nginx 提供检索、功能证据查看、双 GO 查询、分组统计和候选基因集合管理。结项快照覆盖 **625 条审阅蛋白质、624 个已映射基因、49,625 条可查 GO 注释和 3,960 个关联术语**。注释详情保留 50 条 NOT，按功能检索与统计默认采用直接正向注释口径。候选集合提供事务写入、归属检查和 CSV 导出。24 项数据库集成测试、浏览器业务流程和备份恢复对比均通过。
+Kinase Atlas 将一份冻结的 UniProtKB 和 QuickGO 子集导入 PostgreSQL，通过 React、Flask REST API 和 Nginx 提供检索、功能证据查看、双 GO 查询、分组统计和候选基因集合管理。结项快照覆盖 **625 条审阅蛋白质、624 个已映射基因、49,625 条可查 GO 注释和 3,960 个关联术语**。注释详情保留 50 条 NOT，按功能检索与统计默认采用直接正向注释口径。候选集合提供事务写入、归属检查和 CSV 导出。蛋白质图谱将序列特征、三维结构、染色体位置和直接正向 GO 细胞定位放在同一详情页。27 项数据库集成测试、浏览器业务流程和备份恢复对比均通过。
 
 **关键词**　关系数据库、第三范式、GO 注释、来源追溯、集合运算、前后端分离
 
@@ -102,6 +102,8 @@ PostgreSQL 的访问对象主要是稳定标识符、可增长的证据行和多
 
 物理结构由 `database/001_schema.sql` 和 `database/migrations/` 定义。版本管理中的第二个迁移为 `go_term` 增加布尔列 `is_obsolete`，既有记录默认 false，后续导入会用来源标志更新。引导命令在数据库事务中记录已应用迁移版本。在独立迁移库中先用旧结构写入 GO:0000001，再应用第二步 DDL，实际读到旧行为 `is_obsolete = false`。完整数据字典在 `docs/data-dictionary.md`。
 
+迁移 `003_visualization.sql` 加入图谱关系，全部按 `batch_id` 接到底库。基因组位置和 canonical transcript 外显子分别落在 `gene_locus` 与 `gene_exon`，染色体长度由 `atlas_chromosome` 统一提供。蛋白质档案、带坐标的特征、本地三维模型分别存于 `protein_profile`、`protein_feature`、`protein_model`。APIs 通过当前蛋白质和基因映射取同一批次的图谱，后续导入新版目录时可继续查询旧源资料，界面读取新批次对应的数据。
+
 ## 函数依赖与第三范式
 
 采用的核心关系模式满足 **第三范式（3NF）**。关系属性以单值列或外键表示，别名和成员各有独立行。下表讨论在业务约束下能够推出的非平凡函数依赖。3NF 要求决定项是超键，或被决定属性属于候选键。几个核心例子的非平凡依赖同时满足更强的 BCNF 条件。
@@ -129,7 +131,7 @@ PostgreSQL 的访问对象主要是稳定标识符、可增长的证据行和多
 
 ![请求链路、存储和导入职责。](architecture.svg){width=100%}
 
-React 和 Vite 独立构建，页面以 URL 保存筛选、页号和详情返回路径，通过 `fetch` 调用同源 REST。生产入口 Nginx 将 `/api/v1/` 完整转发到 Gunicorn，其他非静态资源路径回退到 React 入口，支持直接刷新详情路由。开发时 Vite 可将同一路径代理到 Gunicorn。Flask-RESTful 定义 **23 个方法—路径组合**，由 psycopg 参数化绑定值。统计分组和集合运算的 SQL 片段由后端固定白名单选择。OpenAPI 记录参数、响应、权限和示例。
+React 和 Vite 独立构建，页面以 URL 保存筛选、页号和详情返回路径，通过 `fetch` 调用同源 REST。生产入口 Nginx 将 `/api/v1/` 完整转发到 Gunicorn，其他非静态资源路径回退到 React 入口，支持直接刷新详情路由。开发时 Vite 可将同一路径代理到 Gunicorn。Flask-RESTful 定义 **25 个方法—路径组合**，由 psycopg 参数化绑定值。统计分组和集合运算的 SQL 片段由后端固定白名单选择。OpenAPI 记录参数、响应、权限和示例。
 
 公共接口允许读取导入的数据。登录通过 Werkzeug scrypt 校验散列，Flask 签名 cookie 保存会话。写请求包含自定义同源标记，cookie 使用 HttpOnly 和 SameSite=Strict。网页数据库角色 `kinase_web` 可读业务表，仅对集合与成员表有写权限。维护者归属通过后端校验；非所有者访问集合收到 403。将 API 放在网络服务上时可使用 HTTPS 入口并开启 Secure cookie，本次演示入口绑定在本机回环地址。
 
@@ -138,10 +140,12 @@ React 和 Vite 独立构建，页面以 URL 保存筛选、页号和详情返回
 | 端点组 | 方法数 | 典型操作 |
 |:--|--:|:--|
 | 连通与快照摘要 | 2 | 探活及当前数据规模 |
-| 基因、术语、蛋白质与统计 | 6 | 组合筛选、详情、分页证据、双 GO、分组数量 |
+| 基因、术语、蛋白质与统计 | 8 | 组合筛选、详情、分页证据、双 GO、分组数量、图谱与本地模型 |
 | 登录会话 | 3 | 读当前会话、登录、退出 |
 | 候选集合与成员 | 9 | 集合创建、查看、修改、删除、成员加入和移除、结果比较 |
 | 批次 | 3 | 批次列表、来源、拒绝 |
+
+图谱和结构增加两个公共读取接口，前者返回特征、坐标和 GO 细胞组分，后者传输随包归档的 gzip PDB。
 
 列表响应固定包含 `items`、`page`、`page_size` 和 `total`。提供数值边界、请求体验证和有限的导出规模。来源标识符格式由业务确定，查询值经驱动绑定。HTTP 错误响应提供 `error.code` 与 `error.message`。浏览器按状态区分登录、越权、重名和成员映射错误。OpenAPI 的方法和路径集合与 Flask 实际注册的路由逐一对照。
 
@@ -167,6 +171,22 @@ React 和 Vite 独立构建，页面以 URL 保存筛选、页号和详情返回
 | A ∪ B | MAPK1、PDK1、PDPK1 | MAPK1、PDK1、PDPK1 |
 | A − B | MAPK1 | MAPK1 |
 | B − A | PDPK1 | PDPK1 |
+
+## 流程三：从图谱定位残基、基因与细胞组分
+
+详情页的“结构与注释图谱”提供三个入口。各坐标系统分别以版本和单位标记，方便核对来源。
+
+| 视图 | 数据与覆盖 | 可复验交互 |
+|:--|:--|:--|
+| 结构与位点 | UniProtKB 2026_04，625 份蛋白质档案和 10,201 条精确残基特征。随包保存 18 份 AlphaFold DB v6 模型。 | 拖动旋转、放大、复位，点击 UniProt 残基轨道或列表，在模型上高亮并标出短区间。pLDDT 颜色表示每个残基的局部预测置信度。 |
+| 基因组位置 | HGNC → Ensembl 116，GRCh38.p14。624 个基因对应 10,324 段 canonical transcript 外显子。 | 查看染色体上的位置、带型与正负链；点击外显子查看编号、闭区间和长度。 |
+| 细胞定位 | 当前 QuickGO 直接正向 Cellular Component 证据。查询先按 GO ID 分组，再返回最多 50 个术语及总数。 | 点击术语，GO 表按该术语、CC 类别和正向证据重新筛选。 |
+
+MAPK1 的 P28482 模型包含 360 个残基，图谱中可选第 149 位的活性位点。基因位于 Chr 22 负链，在 GRCh38 的 21,755,537–21,867,680 bp，所示 canonical transcript 有 9 段外显子。细胞组分 cytosol（GO:0005829）在当前快照对应 87 条正向证据。基因组使用从 1 开始的闭区间，横轴从小到大。外显子编号按转录方向递增。
+
+模型的主 accession、起止区间和全长序列 SHA-256 均与 UniProt 档案核对后，才进行结构与特征联动。其余条目可按需尝试从 AlphaFold DB 加载符合条件的在线模型。模型是结构预测，pLDDT 描述每个残基的局部置信度。GO 细胞定位描述基因产物层面的注释，残基位置由 UniProt 特征单独提供。 [AlphaFold API 与许可](https://alphafold.ebi.ac.uk/api-docs) · [pLDDT 说明](https://alphafold.ebi.ac.uk/faq) · [Ensembl 位置查询](https://rest.ensembl.org/documentation/info/lookup_post)
+
+![浏览器实测。P28482 的 149 位残基可在图谱中联动高亮。](media/structure.png){width=92%}
 
 # 查询与性能
 
@@ -204,7 +224,7 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 
 ## 测试和备份证据
 
-24 项测试在第二个 PostgreSQL 数据库运行，验证快照内容、∅、非法分页、缺失记录、身份与归属、重复写、外键、导入回滚和修订。其中版本测试添加一条测试专用修改、撤回一条证据并附上一条完全重复原行，检查修订后回滚测试事务。测试记录与真实快照的统计分开。
+27 项测试在第二个 PostgreSQL 数据库运行，验证快照内容、∅、非法分页、缺失记录、身份与归属、重复写、外键、导入回滚和修订。其中版本测试添加一条测试专用修改、撤回一条证据并附上一条完全重复原行，检查修订后回滚测试事务。测试记录与真实快照的统计分开。
 
 | 场景 | 核验结果 |
 |:--|:--|
@@ -213,7 +233,7 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 | 权限和接口错误 | 匿名 401、跨所有者 403、未知记录 404、重名 409、未映射批量成员 422。 |
 | 集合写入事务 | 两次并发请求只有一次新增；单个非法成员导致该批次零写入。 |
 | 导入事务 | 相同指纹幂等；校验和改变拒绝；同一证据 ID 冲突时批次回滚；旧证据可追。 |
-| 浏览器 | React 子路由刷新成功，未知 API 保留 404。检索、翻页、写入、CSV、溯源和 390px 布局均通过。 |
+| 浏览器 | React 子路由刷新成功，未知 API 保留 404。检索、翻页、写入、CSV、溯源、三维模型与结构高亮、基因定位、CC 跳转和 390px 布局均通过。 |
 | 备份和恢复 | 用 PostgreSQL custom dump 在独立数据库恢复，核对表规模和 Q1–Q6 输出。 |
 
 ## 可复验的测试明细
@@ -233,6 +253,7 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 | 18–19 | 四种集合运算与 CSV 符合手工结果。两个并发请求合计新增一个成员。 | 通过 |
 | 20–21 | 网页角色不能删除源数据，管理员删除有引用的蛋白质受 FK 限制。相同快照导入幂等。 | 通过 |
 | 22–24 | 文件改动导致 SHA-256 校验失败，冲突来源行回滚批次。证据修订和撤回保存旧值。 | 通过 |
+| 25–27 | 图谱坐标范围、预测模型传输、CC 证据数量、无位置的正常返回、补充导入幂等与批次指纹匹配。 | 通过 |
 
 ## 部署
 
@@ -243,7 +264,7 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 ## 现场展示路线
 
 1. 在基因检索页输入 `PDK1`。先看两个候选，再添加 `GO:0004674` 并进入蛋白质详情。点批次查看版本和 SHA-256。
-2. 打开 P28482 的 GO:0004674 明细，读一条证据的参考来源。再用 Q9Y6S9 的 NOT 条目说明方向和缺失的含义。
+2. 打开 P28482，旋转三维模型，选择第 149 位并核对基因组位置。点入 cytosol 证据明细，再用 Q9Y6S9 的 NOT 条目说明方向和缺失的含义。
 3. 进入候选集合，展示匿名请求被拒绝，随后登录、建立两个集合、重复加入、比较交集并下载 CSV。
 4. 查看导入记录中的 P12532，结合测试和执行计划说明拒绝、批量回滚和双 GO 查询。备用视频通过浏览器实录显示全部主要步骤。
 
@@ -253,7 +274,7 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 
 系统能在冻结数据下从别名查到多候选、保留独立证据、复核两条 GO 术语的交集并维护候选集合。主要范围限制为单物种、唯一主 accession、直接注释和有限数据窗口。查询结果取决于公共来源的覆盖。祖先传播、功能富集、原因推断和跨物种查询均留在后续范围。大规模数据可以继续观测分组聚合成本，并根据并发压力评估连接池与游标分页。
 
-项目的本地源码目录为 `/home/wilssssson/course/bio3514/proj`。按当前交付要求保留本地 Git 版本与提交归档，外部项目地址留待发布后填写。验收版本为 Git 标签 `v1.0.0`，固定提交可用 `git rev-parse v1.0.0^{commit}` 核对。源码归档的文件来源为同一标签。数据版本可独立用 `data/manifest.json` 的三个输入哈希复核。
+项目的本地源码目录为 `/home/wilssssson/course/bio3514/proj`。按当前交付要求保留本地 Git 版本与提交归档，外部项目地址留待发布后填写。验收版本为 Git 标签 `v1.1.0`，固定提交可用 `git rev-parse v1.1.0^{commit}` 核对。源码归档的文件来源为同一标签。数据版本可用 `data/manifest.json` 核对，图谱载荷及模型哈希见 `data/visual/`。
 
 # 成员贡献与个人说明
 
@@ -265,7 +286,7 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 
 开题工作确定了两个会影响结果的约束。第一是基因名称可能有歧义，搜索需要按候选基因粒度返回。第二是功能与证据的计数不同，测试需要同时覆盖多证据、显式 NOT 和缺失。实现以这两点组织视图和查询，使用真实快照复核 PDK1、MAPK1 和 Q9Y6S9。
 
-结项阶段使用 Codex 辅助完成数据下载、源代码、报告、演示和本地测试。可复验依据包括冻结文件、数据库检查、24 项可执行测试和浏览器实录。现场答辩由提交人复现流程，解释模型设计、查询语义与事务边界。本人贡献以实际参与和现场可解释的工作为准。
+结项阶段使用 Codex 辅助完成数据下载、源代码、报告、演示和本地测试。可复验依据包括冻结文件、数据库检查、27 项可执行测试和浏览器实录。现场答辩由提交人复现流程，解释模型设计、查询语义与事务边界。本人贡献以实际参与和现场可解释的工作为准。
 
 # 参考资料
 
@@ -277,6 +298,8 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 6. PostgreSQL Global Development Group. PostgreSQL 16 手册。 [约束](https://www.postgresql.org/docs/16/ddl-constraints.html) · [查询计划](https://www.postgresql.org/docs/16/using-explain.html) · [备份工具](https://www.postgresql.org/docs/16/app-pgdump.html)
 7. Pallets、Docker、React 与 Nginx 官方文档。 [Flask 部署](https://flask.palletsprojects.com/en/stable/deploying/gunicorn/) · [Compose](https://docs.docker.com/compose/how-tos/startup-order/) · [React](https://react.dev/) · [Nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass)
 8. BIO3514《数据库原理》课程项目说明与孙一鸣开题报告，2026 年 10 月。
+9. Jumper J, et al. Highly accurate protein structure prediction with AlphaFold. *Nature*, 2021. [DOI](https://doi.org/10.1038/s41586-021-03819-2) · [AlphaFold DB 许可](https://alphafold.ebi.ac.uk/assets/License-Disclaimer.pdf)
+10. Ensembl、HGNC、3Dmol.js。 [Ensembl lookup](https://rest.ensembl.org/documentation/info/lookup_post) · [HGNC 档案](https://www.genenames.org/download/archive/) · [3Dmol.js](https://3dmol.csb.pitt.edu/doc/)
 
 {{< pagebreak >}}
 
@@ -285,6 +308,7 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 | 材料 | 本地位置 |
 |:--|:--|
 | ER 图、架构图、数据字典与映射 | `docs/er.svg`、`docs/architecture.svg`、`docs/data-dictionary.md`、`docs/identifier-map.tsv` |
+| 可视化快照 | `data/visual/README.md`、`data/visual/manifest.json`、`database/migrations/003_visualization.sql` |
 | OpenAPI 与示例 | `docs/openapi.yaml`、`docs/api-examples.md` |
 | 原生 SQL、运行记录、测试 | `database/`、`backend/tests/`、`docs/*-results.txt` |
 | 部署与恢复 | `README.md`、`compose.yaml`、`deploy/`、`scripts/run-local.sh` |
@@ -294,7 +318,7 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 
 | 核验对象 | 固定标识 |
 |:--|:--|
-| 源码 | Git 标签 `v1.0.0`，对应本地发行归档 |
+| 源码 | Git 标签 `v1.1.0`，对应本地发行归档 |
 | UniProt | 2026_04，2026-11-04 |
 | QuickGO 服务元数据 | 2026-07-28 10:08 |
 | GO 本体 | GO-plus，2026-11-21 |

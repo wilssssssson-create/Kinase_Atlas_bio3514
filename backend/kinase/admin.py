@@ -8,6 +8,7 @@ import psycopg
 from psycopg import sql
 from werkzeug.security import generate_password_hash
 
+from .atlas import import_atlas
 from .ingest import import_snapshot
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,18 +57,27 @@ def main():
     bootstrap.add_argument("directory", type=Path, nargs="?", default=ROOT / "data")
     load = command.add_parser("import")
     load.add_argument("directory", type=Path)
+    visual = command.add_parser("visual")
+    visual.add_argument("directory", type=Path)
+    visual.add_argument("batch_id", type=int)
     user = command.add_parser("user")
     user.add_argument("username")
     args = parser.parse_args()
     with psycopg.connect(os.environ["ADMIN_DATABASE_URL"]) as conn:
         if args.command == "bootstrap":
             migrate(conn)
-            print(import_snapshot(conn, args.directory))
+            result = import_snapshot(conn, args.directory)
+            print(result)
+            visual = args.directory / "visual"
+            if (visual / "manifest.json").is_file():
+                print(import_atlas(conn, visual, result["batch_id"]))
             grant_app(conn, os.environ.get("APP_DB_USER", "kinase_web"), os.environ["APP_DB_PASSWORD"])
             if os.getenv("MAINTAINER_PASSWORD"):
                 put_user(conn, os.environ.get("MAINTAINER_USER", "maintainer"), os.environ["MAINTAINER_PASSWORD"], False)
         elif args.command == "import":
             print(import_snapshot(conn, args.directory))
+        elif args.command == "visual":
+            print(import_atlas(conn, args.directory, args.batch_id))
         else:
             put_user(conn, args.username, getpass.getpass("维护者密码："), True)
 

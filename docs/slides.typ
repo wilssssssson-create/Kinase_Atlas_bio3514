@@ -103,7 +103,7 @@
   #align(center, image("architecture.svg", width: 83%))
   #v(8pt)
   - React 和 Vite 独立构建，URL 保存筛选与分页。
-  - Flask-RESTful 提供 23 个方法—路径组合。psycopg 绑定参数。
+  - Flask-RESTful 提供 25 个方法—路径组合。psycopg 绑定参数。
   - 网页数据库角色仅对候选集合和成员表有写权限。导入命令单独使用管理角色。
 ])
 
@@ -152,6 +152,15 @@
   #take-away[同一筛选条件可保存在 URL，详情跳转后可回到原列表。]
 ])
 
+#slide([从残基到染色体的蛋白质图谱], [图谱联动], [
+  #grid(columns: (1.1fr, 1fr), gutter: 10pt,
+    [#image("media/structure.png", width: 90%) #v(2pt) #text(size: 13pt)[P28482：第 149 位活性位点在模型中高亮。]],
+    [#image("media/genome.png", width: 90%) #v(2pt) #text(size: 13pt)[MAPK1：Chr 22 负链与 9 段 canonical transcript 外显子。]]
+  )
+  #v(6pt)
+  18 个 AlphaFold 预测模型可离线使用。624 个基因具有定位数据。点击细胞组分可查阅对应的原始 GO 证据。
+])
+
 #slide([候选集合写入、去重与导出], [事务与集合运算], [
   #card-row(
     card([集合 A], [MAPK1、PDK1]),
@@ -169,7 +178,7 @@
 
 #slide([已验证的部署和恢复], [验收结果], [
   #card-row(
-    card([24 项集成测试], [包括歧义别名、NOT、越权、并发重复、导入冲突回滚、修订。]),
+    card([27 项集成测试], [包括歧义别名、NOT、越权、并发重复、导入冲突回滚、修订。]),
     card([浏览器联调], [检索、刷新子路由、证据筛选、登录写入、CSV 下载、批次追溯。]),
     card([独立库恢复], [用 PostgreSQL custom dump 恢复，Q1–Q6 的原生 SQL 输出一致。]),
   )
@@ -183,14 +192,14 @@
   #grid(columns: (1.1fr, 1fr), gutter: 13pt,
     card([现场操作], [
       1. 搜索 PDK1 并进入详情。
-      2. 对照 MAPK1 多证据与 NOT。
+      2. 在 MAPK1 图谱高亮位点并核对 GO。
       3. 登录创建两个集合并导出交集。
       4. 追查 P12532 的映射拒绝。
     ]),
     card([提交与贡献], [
       孙一鸣负责选题、开题、验收与答辩。结项实现使用 Codex 辅助，依据可执行测试和记录复验。
       #v(4pt)
-      源码、冻结数据、OpenAPI、报告、演示录像和版本 v1.0.0 随本地提交。
+      源码、冻结数据、OpenAPI、报告、演示录像和版本 v1.1.0 随本地提交。
     ]),
   )
   #v(9pt)

@@ -26,3 +26,8 @@ Additional run with a dedicated set and two explicit fixture members
 (1 row)
 
 The source and restored membership, stable IDs and Q1-Q6 output match.
+
+v1.1.0 | Visualization snapshot and its normalized tables
+profiles|features|gene_loci|exons|offline_models
+625|10201|624|10324|18
+Counts match the source database. Model files are verified separately from data/visual/.

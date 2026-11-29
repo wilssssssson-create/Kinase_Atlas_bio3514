@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "base_fingerprint": "dad3ba46f6db6046501ae2acc442218627315e2c5bbe8614b9c3a348fe96cfa3",
+  "retrieved_at": "2026-11-29T14:51:40.822360+00:00",
+  "sha256": "eab2afe9a5b7ad3f41fd45f57e75b188c1ca35267442cc62920bdbf6fa96e5fd",
+  "sources": {
+    "hgnc": {
+      "url": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "last_modified": "Mon, 23 Nov 2026 17:19:30 GMT",
+      "sha256": "46b83736ec351f15e22331575dce2f08416c5233765b26a08c65e6b42e56b651"
+    },
+    "ensembl": {
+      "url": "https://rest.ensembl.org",
+      "release": 116,
+      "assembly": "GRCh38.p14",
+      "accession": "GCA_000001405.29",
+      "lookup": "POST"
+    },
+    "uniprot": {
+      "url": "https://rest.uniprot.org/uniprotkb/search?query=reviewed%3Atrue+AND+organism_id%3A9606+AND+keyword%3AKW-0418&fields=accession%2Clength%2Csequence%2Cft_domain%2Cft_act_site%2Cft_binding%2Cft_site%2Cft_mod_res%2Cft_region%2Cft_transmem&size=250&format=json",
+      "release": "2026_04"
+    },
+    "alphafold": {
+      "url": "https://alphafold.ebi.ac.uk",
+      "license": "CC BY 4.0"
+    }
+  },
+  "counts": {
+    "proteins": 625,
+    "loci": 624,
+    "models": 18,
+    "features": 10201,
+    "exons": 10324
+  }
+}

@@ -1,6 +1,6 @@
 # REST API 示例
 
-[OpenAPI 3.0](openapi.yaml) 描述 23 个方法—路径组合。所有路径相对同源入口 `/api/v1`。普通列表返回 `items`、`total`、`page`、`page_size`。正整数页从 1 开始，每页最多 100 条。内部基因编号以同一部署环境的查询结果为准。
+[OpenAPI 3.0](openapi.yaml) 描述 25 个方法—路径组合。所有路径相对同源入口 `/api/v1`。普通列表返回 `items`、`total`、`page`、`page_size`。正整数页从 1 开始，每页最多 100 条。内部基因编号以同一部署环境的查询结果为准。
 
 ## 公开读取
 
@@ -8,6 +8,8 @@
 base=http://127.0.0.1:8080/api/v1
 curl -fsS "$base/genes?q=PDK1&species=9606"
 curl -fsS "$base/proteins/P28482/annotations?go=GO:0004674&page_size=2"
+curl -fsS "$base/proteins/P28482/visualization"
+curl -fsS --compressed "$base/proteins/P28482/structure" -o /tmp/P28482-model.pdb
 curl -fsS "$base/proteins?go_all=GO:0004674,GO:0005524"
 curl -fsS "$base/statistics?group=evidence&accession=P28482"
 curl -fsS "$base/import-batches/1/rejections?entity_type=mapping"
@@ -28,6 +30,8 @@ PDK1 查询的节选响应如下。
 ```
 
 空结果使用 200 和空数组。注释方向缺省为全部，功能匹配默认仅直接正向。引用缺失使用 JSON null。批次与证据日期采用 ISO 格式。
+
+图谱返回 `profile`、`model`、`features`、`loci` 和 `locations`。例如 P28482 的 149 位活性位点采用 UniProt 残基坐标，MAPK1 区间用 GRCh38 染色体坐标。细胞定位中的 cytosol 可用 `/proteins/P28482/annotations?go=GO:0005829&aspect=CC&polarity=positive` 核对 87 条证据。模型端点只提供随包归档的预测文件，无本地模型时返回 404。
 
 ## 维护者会话
 

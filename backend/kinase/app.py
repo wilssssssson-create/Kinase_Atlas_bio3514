@@ -2,16 +2,17 @@ import csv
 import io
 import os
 import re
+from pathlib import Path
 
 import psycopg
-from flask import Flask, Response, g, request, session
+from flask import Flask, Response, current_app, g, request, send_file, session
 from flask.json.provider import DefaultJSONProvider
 from flask_restful import Api, Resource
 from psycopg.rows import dict_row
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import read, sets
+from . import atlas, read, sets
 
 PREFIX = "/api/v1"
 GO = r"GO:\d{7}"
@@ -168,6 +169,26 @@ class Annotations(Resource):
             "polarity": parameter("polarity", choices=("all", "positive", "negative"), default="all"),
         }
         return read.annotations(conn, accession, {key: val for key, val in filters.items() if val is not None}, *paging())
+
+
+class Visualization(Resource):
+    def get(self, accession):
+        conn = db()
+        return atlas.visualization(conn, existing_protein(conn, accession))
+
+
+class Structure(Resource):
+    def get(self, accession):
+        conn = db()
+        model = atlas.protein_model(conn, existing_protein(conn, accession))
+        if model is None:
+            not_found("此蛋白质没有随快照交付的 AlphaFold 模型。")
+        path = current_app.config["VISUAL_DATA_DIRECTORY"] / "structures" / model["file_name"]
+        if not path.is_file():
+            not_found("本地结构文件不可用。")
+        response = send_file(path, mimetype="chemical/x-pdb", conditional=False)
+        response.headers["Content-Encoding"] = "gzip"
+        return response
 
 
 class Statistics(Resource):
@@ -363,6 +384,8 @@ def create_app(config=None):
     app.json = ISOJSON(app)
     app.config.update(
         DATABASE_URL=os.getenv("DATABASE_URL"), SECRET_KEY=os.getenv("FLASK_SECRET_KEY"),
+        VISUAL_DATA_DIRECTORY=Path(os.getenv("VISUAL_DATA_DIRECTORY") or
+                                   Path(__file__).resolve().parents[2] / "data" / "visual"),
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict",
         SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE") == "1", MAX_CONTENT_LENGTH=32 * 1024,
     )
@@ -415,7 +438,9 @@ def create_app(config=None):
     for resource, path in [
         (Health, "/health"), (Summary, "/summary"), (Genes, "/genes"), (Terms, "/go-terms"),
         (Proteins, "/proteins"), (Protein, "/proteins/<accession>"),
-        (Annotations, "/proteins/<accession>/annotations"), (Statistics, "/statistics"),
+        (Annotations, "/proteins/<accession>/annotations"),
+        (Visualization, "/proteins/<accession>/visualization"), (Structure, "/proteins/<accession>/structure"),
+        (Statistics, "/statistics"),
         (Session, "/auth/session"), (GeneSets, "/gene-sets"), (GeneSet, "/gene-sets/<int:set_id>"),
         (Members, "/gene-sets/<int:set_id>/members"), (Member, "/gene-sets/<int:set_id>/members/<int:gene_id>"),
         (Comparison, "/gene-sets/<int:set_id>/comparison"), (Batches, "/import-batches"),

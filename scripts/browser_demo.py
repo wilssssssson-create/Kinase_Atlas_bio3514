@@ -39,8 +39,57 @@ def checked(response, status):
     return response
 
 
+def verify_atlas(page, args, delay):
+    region = page.locator("#protein-atlas")
+    region.evaluate("element => element.scrollIntoView()")
+    zoom = page.get_by_role("button", name="放大", exact=True)
+    webgl = False
+    try:
+        expect(zoom).to_be_visible(timeout=8000)
+        webgl = True
+    except AssertionError:
+        if args.require_webgl:
+            raise
+
+    canvas = region.locator(".molecular-canvas canvas")
+    base_image = canvas.screenshot() if webgl else None
+    region.get_by_label("特征类型").select_option("active")
+    region.locator(".feature-item").get_by_text("活性位点", exact=True).click()
+    expect(region.get_by_text("活性位点 · 149 aa", exact=True)).to_be_visible()
+    if webgl:
+        assert base_image != canvas.screenshot(), "residue highlighting did not change the render"
+        page.get_by_role("button", name="旋转", exact=True).click()
+        expect(page.get_by_role("button", name="暂停", exact=True)).to_be_visible()
+        page.get_by_role("button", name="暂停", exact=True).click()
+        page.get_by_role("button", name="复位", exact=True).click()
+    if args.screens and webgl:
+        page.screenshot(path=args.screens / "structure.png")
+    caption(page, "MAPK1 · AlphaFold 预测结构按 pLDDT 着色，选中第 149 位后同步高亮", delay)
+
+    page.get_by_role("button", name="基因组位置", exact=True).click()
+    expect(page.get_by_role("heading", name="MAPK1 · Chr 22")).to_be_visible()
+    expect(page.get_by_text("21,755,537 bp", exact=True)).to_be_visible()
+    expect(page.get_by_text("ENST00000215832.11", exact=True)).to_be_visible()
+    page.get_by_role("button", name="第 1 个外显子", exact=True).click()
+    expect(page.get_by_text("第 1 个外显子 · 21,867,322–21,867,645 bp（324 bp）", exact=True)).to_be_visible()
+    if args.screens:
+        page.screenshot(path=args.screens / "genome.png")
+    caption(page, "基因组位置 · MAPK1 位于 22 号染色体负链，可查看转录本外显子", delay)
+
+    page.get_by_role("button", name="细胞定位", exact=True).click()
+    cytosol = page.get_by_role("button", name="查看 cytosol GO:0005829 的注释证据")
+    expect(cytosol.get_by_text("87 条", exact=True)).to_be_visible()
+    if args.screens:
+        page.screenshot(path=args.screens / "localization.png")
+    caption(page, "细胞定位 · 按直接正向 GO 细胞组分证据计数，点击术语进入证据明细", delay)
+    cytosol.click()
+    expect(page.get_by_label("GO ID", exact=True)).to_have_value("GO:0005829")
+    expect(page.get_by_text("87 条证据", exact=True)).to_be_visible()
+    return webgl
+
+
 def run(browser, args):
-    delay = 14 if args.record else 0
+    delay = 11 if args.record else 0
     context = browser.new_context(
         base_url=args.url,
         viewport={"width": 1440, "height": 900},
@@ -80,8 +129,10 @@ def run(browser, args):
         checked(page.goto("/protein/P28482?go=GO:0004674"), 200)
         expect(page.get_by_text("8 条证据", exact=True)).to_be_visible()
         if args.screens:
+            page.locator("#go-evidence").evaluate("element => element.scrollIntoView()")
             page.screenshot(path=args.screens / "evidence.png")
         caption(page, "MAPK1 · 同一 GO 术语对应 8 条证据，逐条保留证据代码、文献和批次", delay)
+        webgl = verify_atlas(page, args, delay)
 
         page.get_by_role("link", name=re.compile("GO 分析")).click()
         page.get_by_role("link", name="载入示例").click()
@@ -159,6 +210,8 @@ def run(browser, args):
             mobile.close()
 
         assert not errors, errors
+        print("PASS · 结构图谱已验证" + ("：WebGL 渲染与高亮、旋转、基因定位、细胞定位跳转" if webgl
+                                      else "：残基轨道、基因定位、细胞定位跳转"))
         print("PASS · 浏览器检索、子路由刷新、证据筛选、GO 分页、匿名拒绝、登录写入、重复加入、CSV、批次溯源、390px 布局")
     finally:
         for set_id in sets:
@@ -176,6 +229,8 @@ def main():
     parser.add_argument("--screens", type=Path)
     parser.add_argument("--record", type=Path)
     parser.add_argument("--chromium", default=os.getenv("CHROMIUM_EXECUTABLE"))
+    parser.add_argument("--software-webgl", action="store_true", help="Use Chromium's software renderer")
+    parser.add_argument("--require-webgl", action="store_true", help="Fail if the browser cannot render the local structure")
     args = parser.parse_args()
     args.password = os.environ["MAINTAINER_PASSWORD"]
     args.url = args.url.rstrip("/")
@@ -184,7 +239,8 @@ def main():
     if args.record:
         args.record.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=args.chromium)
+        flags = ["--enable-webgl", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if args.software_webgl else []
+        browser = playwright.chromium.launch(executable_path=args.chromium, args=flags)
         try:
             run(browser, args)
         finally:

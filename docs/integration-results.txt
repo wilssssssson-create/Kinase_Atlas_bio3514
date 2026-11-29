@@ -22,8 +22,11 @@ test_21_idempotent_import (test_integration.Integration.test_21_idempotent_impor
 test_22_checksum_failure (test_integration.Integration.test_22_checksum_failure) ... ok
 test_23_conflicting_duplicate_rolls_back_batch (test_integration.Integration.test_23_conflicting_duplicate_rolls_back_batch) ... ok
 test_24_change_and_withdrawal_history (test_integration.Integration.test_24_change_and_withdrawal_history) ... ok
+test_25_visualization_alignment_and_bounds (test_integration.Integration.test_25_visualization_alignment_and_bounds) ... ok
+test_26_structure_delivery_and_missing_location (test_integration.Integration.test_26_structure_delivery_and_missing_location) ... ok
+test_27_visualization_import_is_idempotent_and_checks_catalogue (test_integration.Integration.test_27_visualization_import_is_idempotent_and_checks_catalogue) ... ok
 
 ----------------------------------------------------------------------
-Ran 24 tests in 11.297s
+Ran 27 tests in 17.945s
 
 OK

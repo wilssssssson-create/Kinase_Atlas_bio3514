@@ -14,7 +14,7 @@ services:
       - pgdata:/var/lib/postgresql/data
 
   init:
-    image: bio3514-kinase-backend:1.0
+    image: bio3514-kinase-backend:1.1
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -29,7 +29,7 @@ services:
       MAINTAINER_PASSWORD: ${MAINTAINER_PASSWORD:?run python3 scripts/configure.py}
 
   backend:
-    image: bio3514-kinase-backend:1.0
+    image: bio3514-kinase-backend:1.1
     build:
       context: .
       dockerfile: backend/Dockerfile

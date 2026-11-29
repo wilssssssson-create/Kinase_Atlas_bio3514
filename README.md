@@ -2,7 +2,7 @@
 
 人类蛋白质激酶的基因—功能注释与候选集合数据库。React/Vite、Flask-RESTful、PostgreSQL 和 Nginx 组成前后端分离的应用。
 
-当前快照包含 625 条审阅蛋白质、624 个已映射基因、49,625 条 GO 证据及 3,960 个关联术语。公开数据可直接查询。候选集合登录后按账号维护。运行时读取随源码交付的快照。
+当前快照包含 625 条审阅蛋白质、624 个已映射基因、49,625 条 GO 证据及 3,960 个关联术语。公开数据可直接查询。候选集合登录后按账号维护。运行时读取随源码交付的快照。蛋白质详情的图谱支持三维预测模型、残基轨道、基因组位置与 GO 细胞定位。
 
 ## 启动、登录和停止
 
@@ -47,9 +47,10 @@ Nginx 保留 `/api/v1/` 前缀，静态资源由 Vite 构建产物提供。React
 
 1. 搜索 `PDK1`，得到 `PDK1/Q15118` 与 `PDPK1/O15530`。加 GO:0004674 后出现 PDPK1，点击 accession。
 2. 打开 [P28482 的 GO:0004674 证据](http://127.0.0.1:8080/protein/P28482?go=GO%3A0004674)，共 8 条。对照 [Q9Y6S9 的 NOT](http://127.0.0.1:8080/protein/Q9Y6S9?go=GO%3A0004672&polarity=negative) 和 [Q13670 的空结果](http://127.0.0.1:8080/protein/Q13670)。
-3. 在 GO 分析页点击“载入示例”，双 GO 返回 344 个 accession。改变分组，核对图表与计数。
-4. 登录后创建 A 和 B。为 A 添加 MAPK1 和 PDK1，为 B 添加 PDK1 和 PDPK1。编号取自基因检索页。重复加入 PDK1 会返回新增 0，比较两集合交集得到 PDK1。下载 CSV 核对 HGNC:8809 和 Q15118。
-5. 在导入溯源过滤“基因映射”，查看 P12532 的拒绝记录。批次页提供数据版本和文件 SHA-256。使用 [备用演示视频](docs/media/demo.mp4) 可回看流程。
+3. 在 [MAPK1 的图谱](http://127.0.0.1:8080/protein/P28482) 旋转模型，选择“活性位点 · 149 aa”查看高亮。切到“基因组位置”和“细胞定位”，点击 cytosol 跳到 87 条 GO 证据。
+4. 在 GO 分析页点击“载入示例”，双 GO 返回 344 个 accession。改变分组，核对图表与计数。
+5. 登录后创建 A 和 B。为 A 添加 MAPK1 和 PDK1，为 B 添加 PDK1 和 PDPK1。编号取自基因检索页。重复加入 PDK1 会返回新增 0，比较两集合交集得到 PDK1。下载 CSV 核对 HGNC:8809 和 Q15118。
+6. 在导入溯源过滤“基因映射”，查看 P12532 的拒绝记录。批次页提供数据版本和文件 SHA-256。使用 [备用演示视频](docs/media/demo.mp4) 可回看流程。
 
 ## 快照重建、验证和恢复
 
@@ -103,7 +104,15 @@ set +a
 .venv/bin/python scripts/browser_demo.py
 ```
 
-需要重新录制时，在测试命令加 `--record /tmp/kinase-recording`。默认路线采集约 2 分钟，可用 ffmpeg 转换为 MP4。
+可加 `--software-webgl --require-webgl` 验证浏览器软件渲染的三维画面和位点高亮。需要重新录制时，在测试命令加 `--record /tmp/kinase-recording`。默认路线采集约 2 分钟，可用 ffmpeg 转换为 MP4。
+
+## 图谱数据和来源
+
+详情页按批次读取 UniProtKB 2026_04 的残基特征以及 Ensembl 116 的 GRCh38.p14 坐标。624 个基因可查看染色体位置与 canonical transcript 外显子，625 个蛋白质可查看序列坐标，覆盖 10,201 条精确特征。GO 细胞定位统计直接正向的 Cellular Component 证据，点击术语即可按条件打开原始证据表。
+
+18 份 AlphaFold DB 预测模型随包提供，可离线查看。其他条目可在浏览器中按需尝试检索在线全长模型。只有通过 accession、范围和序列摘要核对才将模型与 UniProt 残基轨道联动。查看三维模型需要 WebGL。基因组、轨道和 GO 功能可单独使用。
+
+[补充快照、采集与归属](data/visual/README.md) 记载版本和许可。空库 bootstrap 会导入附带的补充快照。单独导入时可执行 `python -m kinase.admin visual <补充快照目录> <底库批次 ID>`。若使用不同的结构文件目录，将 `VISUAL_DATA_DIRECTORY` 指向含 `structures/` 的补充快照目录。
 
 ## 开发与提交材料
 
@@ -118,6 +127,6 @@ set +a
 | API | [OpenAPI](docs/openapi.yaml) · [请求示例](docs/api-examples.md) |
 | 数据和重建 | [来源、许可、清单](data/README.md) · [DDL](database/001_schema.sql) · [迁移](database/migrations/) |
 | 实验记录 | [集成测试](docs/integration-results.txt) · [原生 SQL](docs/verification-results.txt) · [EXPLAIN](docs/query-plans.txt) · [恢复](docs/restore-results.txt) · [迁移](docs/migration-results.txt) |
-| 版本 | 本地 Git 标签 `v1.0.0`。可用 `git rev-parse v1.0.0^{commit}` 查询固定提交。Zip 归档由该标签生成。 |
+| 版本 | 本地 Git 标签 `v1.1.0`。可用 `git rev-parse v1.1.0^{commit}` 查询固定提交。Zip 归档由该标签生成。 |
 
 报告重建使用 `quarto render docs/report.qmd --to typst`，Slides 使用 `quarto typst compile docs/slides.typ docs/slides.pdf`。PDF 依赖 Noto Sans CJK SC 字体。当前交付为本地源码与可移交归档。
