@@ -1,8 +1,8 @@
 ---
 title: "人类蛋白质激酶的基因—功能注释与候选集合数据库"
-subtitle: "BIO3514《数据库原理》课程项目结项报告 · P01"
+subtitle: "BIO3514《数据库原理》课程项目实验报告 · P01"
 author: "孙一鸣"
-date: "2026-11-29"
+date: "2026-12-14"
 lang: zh
 number-sections: true
 toc: true
@@ -12,13 +12,21 @@ format:
     papersize: a4
     mainfont: "Noto Sans CJK SC"
     monofont: "DejaVu Sans Mono"
-    fontsize: 11pt
+    fontsize: 10.5pt
     margin:
       x: 1.9cm
       y: 1.75cm
     include-in-header:
       text: |
-        #set par(leading: 0.78em, spacing: 0.95em, justify: false)
+        #set par(leading: 0.7em, spacing: 0.82em, justify: false)
+        #show heading.where(level: 1): set text(fill: rgb("#113451"), size: 17pt)
+        #show heading.where(level: 2): set text(fill: rgb("#006965"), size: 13pt)
+        #show table: set text(size: 9.5pt)
+        #set page(header: context if counter(page).get().first() > 1 [
+          #set text(size: 8pt, fill: rgb("#426277"))
+          BIO3514　数据库原理 #h(1fr) Kinase Atlas　/　孙一鸣
+          #line(length: 100%, stroke: 0.5pt + rgb("#b9d7da"))
+        ])
 ---
 
 {{< pagebreak >}}
@@ -48,6 +56,8 @@ Kinase Atlas 将一份冻结的 UniProtKB 和 QuickGO 子集导入 PostgreSQL，
 
 三个主要操作流程分别为筛选基因后进入证据详情、登录后建立两个候选集合并比较导出、离线校验冻结文件并执行可回滚导入。每次 GET 请求在 PostgreSQL 重复读只读事务里产生当页数据和总数。跨请求的分页允许快照更新，因此演示固定在同一数据批次。
 
+{{< pagebreak >}}
+
 ## 快照来源和范围
 
 | 来源 | 最终快照 | 处理 |
@@ -58,7 +68,7 @@ Kinase Atlas 将一份冻结的 UniProtKB 和 QuickGO 子集导入 PostgreSQL，
 
 开题时记录的 UniProt 版本为 2026_03。2026-11-29 实际采集时，来源更新为 2026_04。两次按同一检索式均命中 625 条。最终实验、截图和交付材料统一使用 2026_04。查询口径沿用 UniProt 的关键词分类，因此数据集代表该筛选条件的审阅记录，其中包括按此关键词收录的其他激酶类别。
 
-三份原始文件和采集清单随项目交付。采集时间为 2026-11-29 06:41:52 至 06:44:27 UTC。导入验证压缩文件本身的 SHA-256 并留存每个来源的实际版本和查询参数。原始行中的参考标识和提供者继续保存。数据引用与许可见附录与数据目录。 [UniProtKB 发布目录](https://sparql.uniprot.org/.well-known/void) · [QuickGO API](https://www.ebi.ac.uk/QuickGO/api/index.html) · [GO 许可](https://geneontology.org/docs/go-citation-policy/)
+基础快照由三份数据文件和一份采集清单组成。采集时间为 2026-11-29 06:41:52 至 06:44:27 UTC。导入验证压缩文件本身的 SHA-256 并留存每个来源的实际版本和查询参数。原始行中的参考标识和提供者继续保存。数据引用与许可见附录与数据目录。 [UniProtKB 发布目录](https://sparql.uniprot.org/.well-known/void) · [QuickGO API](https://www.ebi.ac.uk/QuickGO/api/index.html) · [GO 许可](https://geneontology.org/docs/go-citation-policy/)
 
 ## 从原始字段到关系行
 
@@ -73,11 +83,37 @@ Kinase Atlas 将一份冻结的 UniProtKB 和 QuickGO 子集导入 PostgreSQL，
 
 采集脚本记录每批 API 的开始和结束，并在前后核对 QuickGO 注释索引时间和本体版本。每组 accession 的注释数和来源 ID 数量分别核对。数据库导入另行验证哈希、记录数和映射规则，原始行和业务解释可以独立检查。
 
+{{< pagebreak >}}
+
 ## 标识符、拒绝与缺失值
 
 基因映射优先选取唯一 HGNC 交叉引用，基因符号用于显示和查找。缺少 HGNC 交叉引用但有唯一主符号时，可用命名空间 `UniProtKB-gene` 和完整 accession 组成可追溯的后备键。多主符号、多 HGNC 值或主符号缺失进入映射拒绝表。结果中 624 个基因均有 HGNC，P12532 的主符号字段有 CKMT1A、CKMT1B，交叉引用同时给出 HGNC:31736、HGNC:1995，当前导入保留蛋白质并登记映射拒绝。映射表的左连接包含未映射蛋白质。
 
 QuickGO 的 45 条拒绝证据带有额外的 isoform 或加工产物标识。将其并入主条目可能改变生物学含义，因此 accession 采用完整等值校验，原始条目进入拒绝表。导入 3,961 个术语，活跃注释实际覆盖 3,960 个。来源的缺失值保存为 SQL NULL，详情页显示破折号。GO 的开放世界假设意味着功能仍可能存在于当前快照的证据覆盖范围以外。NOT 则是一条带来源的显式注释断言。 [GO 注释语义](https://geneontology.org/docs/go-annotations/) · [GO 证据代码](https://geneontology.org/docs/guide-go-evidence-codes/)
+
+## 数据质量核对
+
+从原始输入到查询结果，核对时需区分映射、证据和目录三种计数单位。P12532 只产生一条映射拒绝，蛋白质目录仍有 625 行。45 条不符合主 accession 范围的原始注释单独计入注释拒绝数。两类异常在批次页合计为 46 条。用 49,670 减去全部 46 条会误扣一条有效记录。
+
+| 核对项 | 算式 | 解释 |
+|:--|:--|:--|
+| 有效注释 | 49,670 − 45 = 49,625 | 去除超出范围的注释行 |
+| 直接正向证据 | 49,625 − 50 = 49,575 | 详情保留 NOT，正向统计排除 NOT |
+| 三类正向证据 | 12,548 + 13,267 + 23,760 = 49,575 | 每条证据关联一个 GO 类别 |
+| 未关联术语 | 3,961 − 3,960 = 1 | 原始术语目录与活跃证据覆盖范围存在差异 |
+
+以下查询将不同类型的拒绝分别统计。保留来源 ID、原因和原始行，便于以后调整映射策略时回看输入。
+
+```sql
+SELECT batch_id, entity_type, reason, count(*) AS rejected
+FROM import_rejection
+GROUP BY batch_id, entity_type, reason
+ORDER BY batch_id, entity_type, reason;
+```
+
+结果中，mapping 对应 missing_or_ambiguous_gene_mapping，annotation 对应 unmapped_protein。两个检查发生在导入的不同阶段。即使一个基因映射无法建立，用户仍可从蛋白质编号查阅已通过校验的证据。
+
+{{< pagebreak >}}
 
 # 数据库概念与逻辑设计
 
@@ -85,7 +121,7 @@ QuickGO 的 45 条拒绝证据带有额外的 isoform 或加工产物标识。�
 
 PostgreSQL 的访问对象主要是稳定标识符、可增长的证据行和多对多成员关系。关系型约束能直接保证映射端点和成员端点存在。双 GO 与集合比较共用关系集合运算，基因到证据的路径可以由固定连接表达。候选集合的多行写入与公开快照更新分别在单库事务内完成。
 
-![核心实体、候选键与联系基数。](er.svg){width=100%}
+![核心实体、候选键与联系基数。](design/er.svg){width=100%}
 
 一个物种可有多个基因和蛋白质。基因和蛋白质可以经 `gene_protein` 多对多关联。基因与别名是一对多，每个别名文本可以出现在多个基因下。蛋白质和 GO 术语通过独立的 `annotation` 证据行形成多对多联系。同一对端点允许多个来源断言。用户下可以有多个集合，基因可参加多个集合，关联表由两个端点共同识别。一份导入批次可以关联多个来源、拒绝行和证据修订。没有匹配记录时，概念图多端允许零条。
 
@@ -100,9 +136,9 @@ PostgreSQL 的访问对象主要是稳定标识符、可增长的证据行和多
 | `app_user`、`gene_set`、`gene_set_member` | 用户和集合为内部 ID，用户名唯一，`(owner_id, name)` 唯一，成员为 `(set_id, gene_id)` | 删除集合级联清理成员。FK 拒绝删除仍被证据引用的蛋白质。 |
 | `import_batch`、`import_source`、`import_rejection` | 批次 ID、全量文件指纹，来源为 `(batch_id, name)`，每次拒绝独立 ID | 来源元数据和拒绝原因引用批次。计数必须为非负整数。 |
 
-物理结构由 `database/001_schema.sql` 和 `database/migrations/` 定义。版本管理中的第二个迁移为 `go_term` 增加布尔列 `is_obsolete`，既有记录默认 false，后续导入会用来源标志更新。引导命令在数据库事务中记录已应用迁移版本。在独立迁移库中先用旧结构写入 GO:0000001，再应用第二步 DDL，实际读到旧行为 `is_obsolete = false`。完整数据字典在 `docs/data-dictionary.md`。
+物理结构由 `database/001_schema.sql` 和 `database/migrations/` 定义。版本管理中的第二个迁移为 `go_term` 增加布尔列 `is_obsolete`，既有记录默认 false，后续导入会用来源标志更新。引导命令在数据库事务中记录已应用迁移版本。在独立迁移库中先用旧结构写入 GO:0000001，再应用第二步 DDL，实际读到旧行为 `is_obsolete = false`。完整数据字典在 `docs/design/data-dictionary.md`。
 
-迁移 `003_visualization.sql` 加入图谱关系，全部按 `batch_id` 接到底库。基因组位置和 canonical transcript 外显子分别落在 `gene_locus` 与 `gene_exon`，染色体长度由 `atlas_chromosome` 统一提供。蛋白质档案、带坐标的特征、本地三维模型分别存于 `protein_profile`、`protein_feature`、`protein_model`。APIs 通过当前蛋白质和基因映射取同一批次的图谱，后续导入新版目录时可继续查询旧源资料，界面读取新批次对应的数据。
+迁移 `003_visualization.sql` 加入图谱关系，全部按 `batch_id` 接到底库。基因组位置和 canonical transcript 外显子分别落在 `gene_locus` 与 `gene_exon`，染色体长度由 `atlas_chromosome` 统一提供。蛋白质档案、带坐标的特征、本地三维模型分别存于 `protein_profile`、`protein_feature`、`protein_model`。接口通过当前蛋白质和基因映射取同一批次的图谱，后续导入新版目录时可继续查询旧源资料，界面读取新批次对应的数据。
 
 ## 函数依赖与第三范式
 
@@ -119,17 +155,39 @@ PostgreSQL 的访问对象主要是稳定标识符、可增长的证据行和多
 
 三个审计数据结构保留文档字段。参考上下文的 `with_from`、`extensions` 保留来源粒度；部分来源请求详情和被拒绝的原文是审计档案；修订中的 JSONB 是旧证据镜像。规范化结论以被查询、约束和连接的业务字段为主，原始档案需结合来源文件解释。
 
+{{< pagebreak >}}
+
+## 规范化前后的更新异常
+
+假设把基因符号、别名、accession、蛋白质名、GO ID、术语名称和证据来源放在一张宽表里。MAPK1 有三个别名，P28482 对 GO:0004674 有八条证据。直接连接两组明细会生成 3 × 8 = 24 行。对该结果执行 COUNT(*) 将多算 16 条证据。去掉所有重复的蛋白质与 GO 组合又会把 8 条证据压成 1 条。
+
+现在的模式将别名单独拆行，从而满足第一范式下每一列保存单值的要求。对于集合成员，若把基因符号放在成员表中，它只依赖组合键中的 gene_id，违反第二范式。符号归入 gene 后，成员表仅保留依赖整个键的添加时间。对于注释表，若一行中存储术语名称，会出现“证据 ID → GO ID → 术语名称”的传递依赖。拆出 go_term 之后，一次术语改名只需更新一行。即使某蛋白质暂时没有证据，目录表仍能独立保留它。
+
+统计采用独立的证据关系，名称检索可用 EXISTS 判断是否存在符合条件的证据。下列查询可直接复核两种计数单位。
+
+```sql
+SELECT count(*) AS evidence_rows,
+       count(DISTINCT accession) AS protein_count
+FROM current_annotation
+WHERE accession = 'P28482' AND go_id = 'GO:0004674'
+  AND NOT is_negative;
+```
+
+结果为 8 条证据、1 个蛋白质。该例也说明查询结果的粒度取决于参与连接的关系和分组键。即使基表符合 3NF，聚合前仍须控制一对多连接产生的重复行。
+
 ## 批次、幂等和修订
 
 导入器首先核对清单、范围、文件指纹和行数，按时间顺序接受新快照。三个文件的哈希构成整批指纹。同一指纹返回已存在批次。导入使用事务级 advisory lock，序列化重叠批次；再将有效证据 `COPY` 到临时表，比对原记录后做集合式插入、修改、撤回。整批成功才提交，主目录、证据、拒绝和修订随同发布。未映射证据报告到拒绝表；相同来源 ID 发生相互冲突的内容时回滚整批。
 
 证据身份优先用 QuickGO 来源行 ID。缺失时，根据 accession、GO ID、关系、NOT、证据代码、参考 ID、提供者、日期和上下文建立内容指纹。同一来源 ID 的同一证据合并；不同 ID 允许同一术语和同一文献出现多次。变化与撤回前的内容保存在 `annotation_revision`。来源若重新生成证据 ID，本系统会观察到旧记录撤回和新记录加入，主要查询读取当前有效记录。既有集合成员仍指向原来的基因键。目录与别名通过最近批次视图提供当前状态，完整的历史目录可使用其冻结文件重建。
 
+{{< pagebreak >}}
+
 # 系统架构与功能实现
 
 ## 前后端解耦与权限
 
-![请求链路、存储和导入职责。](architecture.svg){width=100%}
+![请求链路、存储和导入职责。](design/architecture.svg){width=100%}
 
 React 和 Vite 独立构建，页面以 URL 保存筛选、页号和详情返回路径，通过 `fetch` 调用同源 REST。生产入口 Nginx 将 `/api/v1/` 完整转发到 Gunicorn，其他非静态资源路径回退到 React 入口，支持直接刷新详情路由。开发时 Vite 可将同一路径代理到 Gunicorn。Flask-RESTful 定义 **25 个方法—路径组合**，由 psycopg 参数化绑定值。统计分组和集合运算的 SQL 片段由后端固定白名单选择。OpenAPI 记录参数、响应、权限和示例。
 
@@ -145,9 +203,11 @@ React 和 Vite 独立构建，页面以 URL 保存筛选、页号和详情返回
 | 候选集合与成员 | 9 | 集合创建、查看、修改、删除、成员加入和移除、结果比较 |
 | 批次 | 3 | 批次列表、来源、拒绝 |
 
-图谱和结构增加两个公共读取接口，前者返回特征、坐标和 GO 细胞组分，后者传输随包归档的 gzip PDB。
+图谱和结构增加两个公共读取接口，前者返回特征、坐标和 GO 细胞组分，后者传输本地归档的 gzip PDB。
 
 列表响应固定包含 `items`、`page`、`page_size` 和 `total`。提供数值边界、请求体验证和有限的导出规模。来源标识符格式由业务确定，查询值经驱动绑定。HTTP 错误响应提供 `error.code` 与 `error.message`。浏览器按状态区分登录、越权、重名和成员映射错误。OpenAPI 的方法和路径集合与 Flask 实际注册的路由逐一对照。
+
+{{< pagebreak >}}
 
 ## 流程一：从歧义检索追溯证据
 
@@ -172,13 +232,26 @@ React 和 Vite 独立构建，页面以 URL 保存筛选、页号和详情返回
 | A − B | MAPK1 | MAPK1 |
 | B − A | PDPK1 | PDPK1 |
 
+批量添加的核心语句如下。前置步骤先锁定当前用户的集合行，校验编号集合全部存在。两个维护者即使使用相同的集合名，也能通过各自的 owner_id 区分。
+
+```sql
+INSERT INTO gene_set_member(set_id, gene_id)
+SELECT %s, unnest(%s::bigint[])
+ON CONFLICT DO NOTHING
+RETURNING gene_id;
+```
+
+返回行数等于新插入的成员数。批量输入内的重复编号先在后端去重。若集合 A 中已有 PDK1，重复提交两次该编号，输入中有 1 个不同编号，新增为 0，已存在为 1。另一个独立测试把有效编号和 99999999 同时提交，服务器返回 422，再查询该空集合仍为 0 个成员。
+
+{{< pagebreak >}}
+
 ## 流程三：从图谱定位残基、基因与细胞组分
 
 详情页的“结构与注释图谱”提供三个入口。各坐标系统分别以版本和单位标记，方便核对来源。
 
 | 视图 | 数据与覆盖 | 可复验交互 |
 |:--|:--|:--|
-| 结构与位点 | UniProtKB 2026_04，625 份蛋白质档案和 10,201 条精确残基特征。随包保存 18 份 AlphaFold DB v6 模型。 | 拖动旋转、放大、复位，点击 UniProt 残基轨道或列表，在模型上高亮并标出短区间。pLDDT 颜色表示每个残基的局部预测置信度。 |
+| 结构与位点 | UniProtKB 2026_04，625 份蛋白质档案和 10,201 条精确残基特征。本地保存 18 份 AlphaFold DB v6 模型。 | 拖动旋转、放大、复位，点击 UniProt 残基轨道或列表，在模型上高亮并标出短区间。pLDDT 颜色表示每个残基的局部预测置信度。 |
 | 基因组位置 | HGNC → Ensembl 116，GRCh38.p14。624 个基因对应 10,324 段 canonical transcript 外显子。 | 查看染色体上的位置、带型与正负链；点击外显子查看编号、闭区间和长度。 |
 | 细胞定位 | 当前 QuickGO 直接正向 Cellular Component 证据。查询先按 GO ID 分组，再返回最多 50 个术语及总数。 | 点击术语，GO 表按该术语、CC 类别和正向证据重新筛选。 |
 
@@ -187,6 +260,18 @@ MAPK1 的 P28482 模型包含 360 个残基，图谱中可选第 149 位的活�
 模型的主 accession、起止区间和全长序列 SHA-256 均与 UniProt 档案核对后，才进行结构与特征联动。其余条目可按需尝试从 AlphaFold DB 加载符合条件的在线模型。模型是结构预测，pLDDT 描述每个残基的局部置信度。GO 细胞定位描述基因产物层面的注释，残基位置由 UniProt 特征单独提供。 [AlphaFold API 与许可](https://alphafold.ebi.ac.uk/api-docs) · [pLDDT 说明](https://alphafold.ebi.ac.uk/faq) · [Ensembl 位置查询](https://rest.ensembl.org/documentation/info/lookup_post)
 
 ![浏览器实测。P28482 的 149 位残基可在图谱中联动高亮。](media/structure.png){width=92%}
+
+{{< pagebreak >}}
+
+## 图谱中的两种位置
+
+![MAPK1 的 GRCh38 区间及第一个外显子。负链转录方向与横轴相反。](media/genome.png){width=84%}
+
+图中基因组坐标从左到右递增，负链的第一个外显子位于右侧。点击该段读出 21,867,322–21,867,645 bp，按闭区间计算为 324 bp。三维模型所用的 149 是氨基酸序号，两者的单位和参照对象不同。
+
+![细胞组分按当前正向证据条数排序。点击 cytosol 后明细表返回 87 条。](media/localization.png){width=84%}
+
+{{< pagebreak >}}
 
 # 查询与性能
 
@@ -214,34 +299,26 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 
 | 查询 | 主要访问路径 | shared hit | 执行时间 |
 |:--|:--|--:|--:|
-| 小写别名 PDK1 | `gene_alias_lookup` Index Scan | 5 | 0.088 ms |
+| 小写别名 PDK1 | `gene_alias_lookup` Index Scan | 4 | 0.088 ms |
 | 双 GO，部分 B-tree 可用 | Index Only Scan，HashSetOp Intersect | 16 | 0.615 ms |
 | 双 GO，单列 GO 索引可用 | Bitmap Heap Scan，HashSetOp Intersect | 930 | 3.017 ms |
 
-两次双 GO 均返回 344 行，缓冲页命中差异来自是否需要读注释表的堆页。单次耗时受数据分布、可见性映射和缓存影响，适用于本次采样的比较。原始执行计划与 SQL 分别为 `docs/query-plans.txt` 和 `database/explain.sql`。 [PostgreSQL EXPLAIN 文档](https://www.postgresql.org/docs/16/using-explain.html)
+两次双 GO 均返回 344 行，缓冲页命中差异来自是否需要读注释表的堆页。单次耗时受数据分布、可见性映射和缓存影响，适用于本次采样的比较。原始执行计划与 SQL 分别为 `docs/tests/query-plans.txt` 和 `database/explain.sql`。 [PostgreSQL EXPLAIN 文档](https://www.postgresql.org/docs/16/using-explain.html)
 
 # 测试、部署与演示
 
-## 测试和备份证据
+## 实验条件与隔离方式
 
-27 项测试在第二个 PostgreSQL 数据库运行，验证快照内容、∅、非法分页、缺失记录、身份与归属、重复写、外键、导入回滚和修订。其中版本测试添加一条测试专用修改、撤回一条证据并附上一条完全重复原行，检查修订后回滚测试事务。测试记录与真实快照的统计分开。
+测试使用独立的 PostgreSQL 数据库，加载与演示环境相同的快照。并发实验使用两个独立的登录会话。导入冲突、撤回、修订使用临时生成的测试行，验证后回滚。2026 年 12 月 14 日复测 27 项全部通过，用时 20.728 秒。浏览器另行检查三维渲染、证据筛选、登录、导出与 390 像素宽度下的布局。
 
-| 场景 | 核验结果 |
-|:--|:--|
-| PDK1 歧义、分页与空结果 | 两候选分别列出，分页无重叠。不存在的名称返回空数组。 |
-| 同一 GO 的多证据、NOT 与缺失 | MAPK1 + GO:0004674 保留 8 条；Q9Y6S9 仅 NOT；Q13670 无记录。 |
-| 权限和接口错误 | 匿名 401、跨所有者 403、未知记录 404、重名 409、未映射批量成员 422。 |
-| 集合写入事务 | 两次并发请求只有一次新增；单个非法成员导致该批次零写入。 |
-| 导入事务 | 相同指纹幂等；校验和改变拒绝；同一证据 ID 冲突时批次回滚；旧证据可追。 |
-| 浏览器 | React 子路由刷新成功，未知 API 保留 404。检索、翻页、写入、CSV、溯源、三维模型与结构高亮、基因定位、CC 跳转和 390px 布局均通过。 |
-| 备份和恢复 | 用 PostgreSQL custom dump 在独立数据库恢复，核对表规模和 Q1–Q6 输出。 |
+{{< pagebreak >}}
 
 ## 可复验的测试明细
 
 运行集成测试时，业务集合和账号只存在于隔离库。天然边界条件采用真实数据，冲突与变更使用带明确标记的测试输入。以下编号与 `backend/tests/test_integration.py` 对应。
 
 | 编号 | 输入与验证结果 | 状态 |
-|:--|:--|:--:|
+|:------|:---------------------------------------------------------------|:-----:|
 | 01–02 | 当前规模与冻结快照一致。输入 PDK1 返回 PDK1 和 PDPK1。 | 通过 |
 | 03–04 | HGNC、accession、物种及 GO 组合匹配预期。不存在的名称与无证据蛋白质返回空结果。 | 通过 |
 | 05–06 | 相邻页结果不重复，非法页大小返回 400。MAPK1 与 P28482 映射正确，未知条目返回 404。 | 通过 |
@@ -255,18 +332,38 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 | 22–24 | 文件改动导致 SHA-256 校验失败，冲突来源行回滚批次。证据修订和撤回保存旧值。 | 通过 |
 | 25–27 | 图谱坐标范围、预测模型传输、CC 证据数量、无位置的正常返回、补充导入幂等与批次指纹匹配。 | 通过 |
 
+## 事务边界和异常传播
+
+在导入回滚实验中，测试夹具追加一条来源 ID 相同、提供者字段不同的记录。检测到冲突之前，程序已经写入新批次及目录。捕获异常后，批次表仍只有初始批次，修订表为零行，表明前面的写入也已回滚。另一组实验在新快照中修改一行、撤回一行并复制一条相同记录，分别核对旧值、活跃视图和重复计数。
+
+在并发成员写入实验中，两个请求均成功返回。按新增数排序得到 [0, 1]，重新读取集合只有一个成员。应用层的集合行锁让写请求依次执行，数据库组合主键进一步约束最终状态。
+
+{{< pagebreak >}}
+
 ## 部署
 
 交付包含 Docker Compose 方案与 Linux 本机脚本。Compose 由数据库、迁移和导入任务、Gunicorn 后端、Nginx 四个服务组成。`pg_isready` 确认数据库就绪后初始化，服务端健康检查成功后再启动 Nginx。数据放到 PostgreSQL 命名卷。前端独立构建并复制到 Nginx 静态目录，数据库 5432 和 Gunicorn 端口仅在内部网络开放。
 
 本次因 Docker 镜像仓库连接失败，实际联调采用 Linux 本机构建。环境为 PostgreSQL 16.15、Python 3.13.11、Gunicorn 23.0.0、Nginx 1.24.0、Node 18.19.1、Vite 6.4.1、React 19.2.0。Compose 配置通过 `docker compose config --quiet`。完整应用栈以本地 Nginx 入口验证，接口探活和 React 子路由分别返回 HTTP 200，未知 API 路由返回 JSON 404。本机启动、停止、日志与恢复命令见 README。 [Compose 启动顺序](https://docs.docker.com/compose/how-tos/startup-order/) · [Flask/Gunicorn 部署](https://flask.palletsprojects.com/en/stable/deploying/gunicorn/)
 
+## 本机复现与故障排查
+
+在 Linux 项目根目录执行下列命令。启动脚本读取本地配置，首次启动创建 PostgreSQL 实例并执行迁移，已有快照按指纹复用。维护者凭据由本地配置生成。登录后才可维护集合。
+
+```bash
+./scripts/run-local.sh start
+curl -fsS http://127.0.0.1:8080/api/v1/health
+curl -fsS 'http://127.0.0.1:8080/api/v1/genes?q=PDK1&species=9606'
+```
+
+浏览器访问 `http://127.0.0.1:8080/`。探活预期返回 `{"status":"ok"}`，第二次请求的 total 为 2。若代理返回 502，先核对后端就绪状态和 Gunicorn 日志，再检查 Nginx 上游端口。若迁移或导入失败，检查 PostgreSQL 日志、清单哈希和批次版本。演示后执行 `./scripts/run-local.sh stop`，数据目录留存于本机。
+
 ## 现场展示路线
 
 1. 在基因检索页输入 `PDK1`。先看两个候选，再添加 `GO:0004674` 并进入蛋白质详情。点批次查看版本和 SHA-256。
 2. 打开 P28482，旋转三维模型，选择第 149 位并核对基因组位置。点入 cytosol 证据明细，再用 Q9Y6S9 的 NOT 条目说明方向和缺失的含义。
 3. 进入候选集合，展示匿名请求被拒绝，随后登录、建立两个集合、重复加入、比较交集并下载 CSV。
-4. 查看导入记录中的 P12532，结合测试和执行计划说明拒绝、批量回滚和双 GO 查询。备用视频通过浏览器实录显示全部主要步骤。
+4. 查看导入记录中的 P12532，结合测试和执行计划说明拒绝、批量回滚和双 GO 查询。
 
 ![浏览器实测。导入清单展示版本、校验和与 P12532 的拒绝原因。](media/provenance.png){width=100%}
 
@@ -274,19 +371,40 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 
 系统能在冻结数据下从别名查到多候选、保留独立证据、复核两条 GO 术语的交集并维护候选集合。主要范围限制为单物种、唯一主 accession、直接注释和有限数据窗口。查询结果取决于公共来源的覆盖。祖先传播、功能富集、原因推断和跨物种查询均留在后续范围。大规模数据可以继续观测分组聚合成本，并根据并发压力评估连接池与游标分页。
 
-项目的本地源码目录为 `/home/wilssssson/course/bio3514/proj`。按当前交付要求保留本地 Git 版本与提交归档，外部项目地址留待发布后填写。验收版本为 Git 标签 `v1.1.0`，固定提交可用 `git rev-parse v1.1.0^{commit}` 核对。源码归档的文件来源为同一标签。数据版本可用 `data/manifest.json` 核对，图谱载荷及模型哈希见 `data/visual/`。
+## 源代码位置与版本
+
+源码采用本地 Git 交付，项目目录为 `/home/wilssssson/course/bio3514/proj`。截至 2026 年 12 月 14 日，仓库尚未发布到 GitHub 或 Gitee。本报告使用以下固定源码提交，可在项目目录执行 `git show --stat 2f7f4346d1df` 核对。
+
+```text
+2f7f4346d1dff14a8570bd44d0e0d06b2d09e95d
+```
+
+## 实验结论
+
+以 PDK1 为输入，主符号与别名分别指向两个候选，加入 GO:0004674 后可缩小到一个。以 MAPK1 为输入，能够在同一页面核对基因组位置、预测结构和文献证据。两个案例分别验证了身份映射和证据粒度。双 GO 查询使用部分索引时，实测访问的共享缓冲页明显减少；在本次数据规模下，索引选择的依据是具体查询条件与执行计划。
+
+{{< pagebreak >}}
 
 # 成员贡献与个人说明
 
-本项目按开题安排由孙一鸣一人提交。下表列出项目职责与验收材料。
+本课题为孙一鸣的个人项目。开题阶段确定了研究对象、数据口径、六个业务问题和验收场景。下表按工作环节说明职责与实现依据。
 
-| 成员 | 职责 | 可核查材料 |
+| 环节 | 责任人 | 关键决策与验收依据 |
 |:--|:--|:--|
-| 孙一鸣 | 课程选题与开题、数据边界与需求、独立项目的验收和现场答辩 | 开题报告、冻结快照、ER 图、数据库模式、原生查询、API、前端代码、部署记录与答辩 Slides。 |
+| 需求与数据 | 孙一鸣 | 以人类审阅条目限定范围，用 PDK1 的重名现象定义检索验收条件，保留原始来源记录。 |
+| 数据建模 | 孙一鸣 | 稳定 ID 标识实体，独立保存多份注释证据。用映射表、DDL 和函数依赖分析核对模型。 |
+| 服务与界面 | 孙一鸣 | 将查询、写入和鉴权职责放在后端。通过详情页演示结构、位置与 GO 证据的联动。 |
+| 测试与复现 | 孙一鸣 | 以固定快照为输入，使用集合手算、并发写入、回滚、备份恢复和浏览器流程验收。 |
 
-开题工作确定了两个会影响结果的约束。第一是基因名称可能有歧义，搜索需要按候选基因粒度返回。第二是功能与证据的计数不同，测试需要同时覆盖多证据、显式 NOT 和缺失。实现以这两点组织视图和查询，使用真实快照复核 PDK1、MAPK1 和 Q9Y6S9。
+## 设计反思与工具使用
 
-结项阶段使用 Codex 辅助完成数据下载、源代码、报告、演示和本地测试。可复验依据包括冻结文件、数据库检查、27 项可执行测试和浏览器实录。现场答辩由提交人复现流程，解释模型设计、查询语义与事务边界。本人贡献以实际参与和现场可解释的工作为准。
+最容易被忽视的错误是把不同层级的事实混为同一条记录。开题中对比了术语摘要和原始证据，结项中又用 MAPK1 对照不同聚合口径。即使界面只显示一个 GO 术语，数据层仍须能回答由谁提供、引用了哪篇文献、同一记录是否修订等问题。由此形成了独立的证据实体和可追溯的导入批次。
+
+另一个取舍出现在 P12532。自动选取第一个基因名虽然能让映射率达到 100%，却会掩盖来源的歧义。保留蛋白质并在拒绝表登记原因，让查阅者仍可访问该条目的证据，也为后续人工核验留下依据。
+
+结项使用 Codex 辅助采集数据、生成和修改代码、调试部署、运行自动测试及撰写报告。集合运算的手工预期列于流程二。浏览器、SQL、执行计划与备份恢复结果来自运行记录。现场复核可从 PDK1 两候选、MAPK1 八条证据和集合交集三个有确定答案的例子开始。
+
+{{< pagebreak >}}
 
 # 参考资料
 
@@ -301,25 +419,38 @@ WHERE go_id = 'GO:0005524' AND NOT is_negative;
 9. Jumper J, et al. Highly accurate protein structure prediction with AlphaFold. *Nature*, 2021. [DOI](https://doi.org/10.1038/s41586-021-03819-2) · [AlphaFold DB 许可](https://alphafold.ebi.ac.uk/assets/License-Disclaimer.pdf)
 10. Ensembl、HGNC、3Dmol.js。 [Ensembl lookup](https://rest.ensembl.org/documentation/info/lookup_post) · [HGNC 档案](https://www.genenames.org/download/archive/) · [3Dmol.js](https://3dmol.csb.pitt.edu/doc/)
 
-{{< pagebreak >}}
 
-# 附件索引
 
-| 材料 | 本地位置 |
-|:--|:--|
-| ER 图、架构图、数据字典与映射 | `docs/er.svg`、`docs/architecture.svg`、`docs/data-dictionary.md`、`docs/identifier-map.tsv` |
-| 可视化快照 | `data/visual/README.md`、`data/visual/manifest.json`、`database/migrations/003_visualization.sql` |
-| OpenAPI 与示例 | `docs/openapi.yaml`、`docs/api-examples.md` |
-| 原生 SQL、运行记录、测试 | `database/`、`backend/tests/`、`docs/*-results.txt` |
-| 部署与恢复 | `README.md`、`compose.yaml`、`deploy/`、`scripts/run-local.sh` |
-| Slides 与视频 | `docs/slides.typ`、`docs/slides.pdf`、`docs/media/demo.mp4` |
+# 附录　数据与实验复核
 
-本地验收以可执行文件为基准。重建时先使用清单与数据库初始化脚本，再用测试记录复核快照总量、双 GO 与集合运算。
+基础快照完成采集的时间为 2026-11-29 06:44:27 UTC。下列 SHA-256 用于逐一验证输入文件。
 
-| 核验对象 | 固定标识 |
-|:--|:--|
-| 源码 | Git 标签 `v1.1.0`，对应本地发行归档 |
-| UniProt | 2026_04，2026-11-04 |
-| QuickGO 服务元数据 | 2026-07-28 10:08 |
-| GO 本体 | GO-plus，2026-11-21 |
-| 三份有效载荷的合并指纹 | `dad3ba46f6db6046501ae2acc44221862` `7315e2c5bbe8614b9c3a348fe96cfa3` |
+**go-terms.json.gz**
+
+```text
+f285f235aa757b2e506bc604b4feb1d562b8a89d4161ec24a580a05f1185bb81
+```
+
+**quickgo.jsonl.gz**
+
+```text
+89fe384123c4b3bce4c9f990ae5be063f3f36c821ca37687475b10933a24969c
+```
+
+**uniprot.tsv**
+
+```text
+f57646689c06e39a838410db304dc49d3ce33073b98fc549340a1cdb37959338
+```
+
+补充快照关联同一份基础目录。18 个本地模型均通过文件 SHA-256 核验。恢复实测先在独立库核对 Q1–Q6 的 SQL 输出，再检查一份带两个成员的测试集合。恢复前后均含 HGNC:6871 与 HGNC:8809。图谱表的恢复行数如下。
+
+| 关系 | 原库 | 恢复库 |
+|:--|--:|--:|
+| protein_profile | 625 | 625 |
+| protein_feature | 10,201 | 10,201 |
+| gene_locus | 624 | 624 |
+| gene_exon | 10,324 | 10,324 |
+| protein_model | 18 | 18 |
+
+本地模型文件独立于 PostgreSQL 备份，恢复时需同时保留对应的坐标文件和清单。2026 年 12 月 14 日在隔离数据库重新执行 27 项测试，全部通过。浏览器验证覆盖结构旋转、高亮、外显子点击、细胞定位跳转、候选集合写入及 CSV 下载。
