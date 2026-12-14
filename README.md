@@ -1,4 +1,4 @@
-# Kinase Atlas · BIO3514 P01
+# Kinase Atlas · BIO3514
 
 人类蛋白质激酶的基因—功能注释与候选集合数据库。React/Vite、Flask-RESTful、PostgreSQL 和 Nginx 组成前后端分离的应用。
 
@@ -6,7 +6,7 @@
 
 ## 项目目录
 
-- **提交文件**　[孙一鸣 · BIO3514 实验报告](submission/BIO3514-P01-孙一鸣-实验报告.pdf)
+- **提交文件**　[孙一鸣 · BIO3514 实验报告](submission/BIO3514-孙一鸣-实验报告.pdf)
 - **课程与开题**　[课程说明](course/bio3514-bioinformatics-database-projects.qmd) · [开题报告](proposal/proposal-sunyiming.pdf) · [另一版开题稿](proposal/project.pdf)
 - **报告源稿**　[Quarto](docs/report.qmd) 及 `docs/media/` 的界面实测截图。
 - **开发与复现**　`frontend/`、`backend/`、`database/`、`data/`、`deploy/`、`scripts/`。
@@ -128,7 +128,7 @@ set +a
 
 | 材料 | 位置 |
 |---|---|
-| 项目报告 | [可编辑 QMD](docs/report.qmd) · [PDF](submission/BIO3514-P01-孙一鸣-实验报告.pdf) |
+| 项目报告 | [可编辑 QMD](docs/report.qmd) · [PDF](submission/BIO3514-孙一鸣-实验报告.pdf) |
 | 设计 | [ER 图](docs/design/er.svg) · [架构图](docs/design/architecture.svg) · [数据字典和去重规则](docs/design/data-dictionary.md) · [标识符映射](docs/design/identifier-map.tsv) |
 | API | [OpenAPI](docs/api/openapi.yaml) · [请求示例](docs/api/api-examples.md) |
 | 数据和重建 | [来源、许可、清单](data/README.md) · [DDL](database/001_schema.sql) · [迁移](database/migrations/) |
@@ -138,5 +138,5 @@ set +a
 
 ```bash
 quarto render docs/report.qmd --to typst
-mv docs/report.pdf 'submission/BIO3514-P01-孙一鸣-实验报告.pdf'
+mv docs/report.pdf 'submission/BIO3514-孙一鸣-实验报告.pdf'
 ```

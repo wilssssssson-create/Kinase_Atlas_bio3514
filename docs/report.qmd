@@ -1,33 +1,75 @@
 ---
-title: "人类蛋白质激酶的基因—功能注释与候选集合数据库"
-subtitle: "BIO3514《数据库原理》课程项目实验报告 · P01"
-author: "孙一鸣"
-date: "2026-12-14"
 lang: zh
 number-sections: true
-toc: true
+toc: false
 toc-depth: 2
 format:
   typst:
     papersize: a4
     mainfont: "Noto Sans CJK SC"
     monofont: "DejaVu Sans Mono"
-    fontsize: 10.5pt
+    fontsize: 11pt
     margin:
       x: 1.9cm
-      y: 1.75cm
+      y: 2cm
     include-in-header:
       text: |
-        #set par(leading: 0.7em, spacing: 0.82em, justify: false)
         #show heading.where(level: 1): set text(fill: rgb("#113451"), size: 17pt)
         #show heading.where(level: 2): set text(fill: rgb("#006965"), size: 13pt)
-        #show table: set text(size: 9.5pt)
+        #set document(title: "人类蛋白质激酶的基因—功能注释与候选集合数据库", author: "孙一鸣")
+        #show table: set text(size: 9.6pt)
+        #show figure.caption: set text(size: 9.5pt, fill: rgb("#426277"))
+        #show link: set text(fill: rgb("#006965"))
+        #show raw: set text(size: 0.9em)
+        #show raw.where(block: true): it => block(width: 100%, inset: 10pt, radius: 5pt, fill: rgb("#edf5f6"), it)
+        #set page(footer: context if counter(page).get().first() > 1 [
+          #set text(size: 8.5pt, fill: rgb("#426277"))
+          #line(length: 100%, stroke: 0.45pt + rgb("#b9d7da"))
+          数据库原理　/　课程项目实验报告 #h(1fr) #counter(page).display("1 / 1", both: true)
+        ])
         #set page(header: context if counter(page).get().first() > 1 [
           #set text(size: 8pt, fill: rgb("#426277"))
           BIO3514　数据库原理 #h(1fr) Kinase Atlas　/　孙一鸣
           #line(length: 100%, stroke: 0.5pt + rgb("#b9d7da"))
         ])
 ---
+
+```{=typst}
+#[
+  #set par(leading: 0.6em)
+  #set text(fill: rgb("#113451"))
+  #v(8mm)
+  #text(size: 13pt, weight: "bold", fill: rgb("#006965"))[BIO3514　数据库原理]
+  #v(5mm)
+  #line(length: 100%, stroke: 1.25pt + rgb("#007c76"))
+  #v(12mm)
+  #text(size: 33pt, weight: "bold")[Kinase Atlas]
+  #v(4mm)
+  #text(size: 23pt, weight: "bold")[人类蛋白质激酶的基因—功能注释#linebreak()与候选集合数据库]
+  #v(4mm)
+  #text(size: 15pt, fill: rgb("#426277"))[课程项目实验报告]
+  #v(11mm)
+  #block(width: 100%, height: 90mm, fill: rgb("#10283f"), radius: 9pt, clip: true)[
+    #place(center + horizon, image("media/mapk1.png", width: 102mm))
+    #place(left + bottom, dx: 5mm, dy: -4mm, text(size: 9pt, fill: white)[MAPK1　/　P28482　·　AlphaFold DB v6])
+  ]
+  #v(1fr)
+  #text(size: 15pt, weight: "bold")[孙一鸣] #h(1fr) 2026 年 12 月 14 日
+  #v(4mm)
+  #line(length: 100%, stroke: 0.75pt + rgb("#9ec8c7"))
+  #text(size: 10pt)[#link("https://github.com/wilssssssson-create/Kinase_Atlas_bio3514")[github.com/wilssssssson-create/Kinase_Atlas_bio3514]]
+]
+#pagebreak()
+#{
+  set par(leading: 0.60em, spacing: 0.7em)
+  set text(size: 10pt)
+  show outline.entry.where(level: 1): set text(weight: "bold", fill: rgb("#113451"))
+  outline(title: [目录], depth: 2, indent: 1.35em)
+}
+#set par(leading: 0.93em, spacing: 1.05em, justify: false)
+#show table: set par(leading: 0.74em, spacing: 0.7em, justify: false)
+#show heading: it => block(above: 1.3em, below: 0.8em, sticky: true, it)
+```
 
 {{< pagebreak >}}
 
@@ -37,7 +79,7 @@ format:
 
 Kinase Atlas 将一份冻结的 UniProtKB 和 QuickGO 子集导入 PostgreSQL，通过 React、Flask REST API 和 Nginx 提供检索、功能证据查看、双 GO 查询、分组统计和候选基因集合管理。结项快照覆盖 **625 条审阅蛋白质、624 个已映射基因、49,625 条可查 GO 注释和 3,960 个关联术语**。注释详情保留 50 条 NOT，按功能检索与统计默认采用直接正向注释口径。候选集合提供事务写入、归属检查和 CSV 导出。蛋白质图谱将序列特征、三维结构、染色体位置和直接正向 GO 细胞定位放在同一详情页。27 项数据库集成测试、浏览器业务流程和备份恢复对比均通过。
 
-**关键词**　关系数据库、第三范式、GO 注释、来源追溯、集合运算、前后端分离
+**关键词**　关系数据库、第三范式、GO 注释、来源追溯、集合运算
 
 # 需求、角色与数据
 
@@ -125,6 +167,8 @@ PostgreSQL 的访问对象主要是稳定标识符、可增长的证据行和多
 
 一个物种可有多个基因和蛋白质。基因和蛋白质可以经 `gene_protein` 多对多关联。基因与别名是一对多，每个别名文本可以出现在多个基因下。蛋白质和 GO 术语通过独立的 `annotation` 证据行形成多对多联系。同一对端点允许多个来源断言。用户下可以有多个集合，基因可参加多个集合，关联表由两个端点共同识别。一份导入批次可以关联多个来源、拒绝行和证据修订。没有匹配记录时，概念图多端允许零条。
 
+{{< pagebreak >}}
+
 ## 逻辑模式与完整性
 
 | 对象 | 主键与其他候选键 | 外键、域及更新约束 |
@@ -139,6 +183,8 @@ PostgreSQL 的访问对象主要是稳定标识符、可增长的证据行和多
 物理结构由 `database/001_schema.sql` 和 `database/migrations/` 定义。版本管理中的第二个迁移为 `go_term` 增加布尔列 `is_obsolete`，既有记录默认 false，后续导入会用来源标志更新。引导命令在数据库事务中记录已应用迁移版本。在独立迁移库中先用旧结构写入 GO:0000001，再应用第二步 DDL，实际读到旧行为 `is_obsolete = false`。完整数据字典在 `docs/design/data-dictionary.md`。
 
 迁移 `003_visualization.sql` 加入图谱关系，全部按 `batch_id` 接到底库。基因组位置和 canonical transcript 外显子分别落在 `gene_locus` 与 `gene_exon`，染色体长度由 `atlas_chromosome` 统一提供。蛋白质档案、带坐标的特征、本地三维模型分别存于 `protein_profile`、`protein_feature`、`protein_model`。接口通过当前蛋白质和基因映射取同一批次的图谱，后续导入新版目录时可继续查询旧源资料，界面读取新批次对应的数据。
+
+{{< pagebreak >}}
 
 ## 函数依赖与第三范式
 
@@ -176,6 +222,16 @@ WHERE accession = 'P28482' AND go_id = 'GO:0004674'
 结果为 8 条证据、1 个蛋白质。该例也说明查询结果的粒度取决于参与连接的关系和分组键。即使基表符合 3NF，聚合前仍须控制一对多连接产生的重复行。
 
 ## 批次、幂等和修订
+
+导入的基本单位是一份完整快照。来源文件属于同一次采集，数据库中的目录、证据和拒绝记录应同时对查询者可见。以证据来源键为例，导入时需要区分下列状态。
+
+| 已存记录 | 新快照中的记录 | 操作与审计结果 |
+|:--|:--|:--|
+| 无 | 首次出现 | 新增证据，关联本次导入批次 |
+| 有效 | 来源键相同，内容一致 | 保留原行，计入未变化条数 |
+| 有效 | 来源键相同，字段变化 | 保存旧值，再写入新值和变更批次 |
+| 有效 | 完整快照中缺失 | 登记撤回批次，当前视图排除该行 |
+| 已撤回 | 同一来源键重新出现 | 记录恢复事件，重新纳入当前视图 |
 
 导入器首先核对清单、范围、文件指纹和行数，按时间顺序接受新快照。三个文件的哈希构成整批指纹。同一指纹返回已存在批次。导入使用事务级 advisory lock，序列化重叠批次；再将有效证据 `COPY` 到临时表，比对原记录后做集合式插入、修改、撤回。整批成功才提交，主目录、证据、拒绝和修订随同发布。未映射证据报告到拒绝表；相同来源 ID 发生相互冲突的内容时回滚整批。
 
@@ -217,7 +273,7 @@ React 和 Vite 独立构建，页面以 URL 保存筛选、页号和详情返回
 
 以 MAPK1 为例，P28482 在 GO:0004674 上有 8 条证据。功能列表仍只将 P28482 算作 1 个蛋白质。Q9Y6S9 在 GO:0004672 下的 3 条 NOT 可逐条查看，正向条件下结果为 0。Q13670 当前证据列表为空。详情与统计分别使用证据行和不同 accession 作为输出单位。
 
-![浏览器实测。MAPK1 的 8 条证据可单独追溯。](media/evidence.png){width=100%}
+![浏览器实测。MAPK1 的 8 条证据可单独追溯。](media/evidence.png){width=82%}
 
 ## 流程二：写入、比较和导出
 
@@ -259,7 +315,7 @@ MAPK1 的 P28482 模型包含 360 个残基，图谱中可选第 149 位的活�
 
 模型的主 accession、起止区间和全长序列 SHA-256 均与 UniProt 档案核对后，才进行结构与特征联动。其余条目可按需尝试从 AlphaFold DB 加载符合条件的在线模型。模型是结构预测，pLDDT 描述每个残基的局部置信度。GO 细胞定位描述基因产物层面的注释，残基位置由 UniProt 特征单独提供。 [AlphaFold API 与许可](https://alphafold.ebi.ac.uk/api-docs) · [pLDDT 说明](https://alphafold.ebi.ac.uk/faq) · [Ensembl 位置查询](https://rest.ensembl.org/documentation/info/lookup_post)
 
-![浏览器实测。P28482 的 149 位残基可在图谱中联动高亮。](media/structure.png){width=92%}
+![浏览器实测。P28482 的 149 位残基可在图谱中联动高亮。](media/structure.png){width=76%}
 
 {{< pagebreak >}}
 
@@ -373,11 +429,10 @@ curl -fsS 'http://127.0.0.1:8080/api/v1/genes?q=PDK1&species=9606'
 
 ## 源代码位置与版本
 
-源码采用本地 Git 交付，项目目录为 `/home/wilssssson/course/bio3514/proj`。截至 2026 年 12 月 14 日，仓库尚未发布到 GitHub 或 Gitee。本报告使用以下固定源码提交，可在项目目录执行 `git show --stat 2f7f4346d1df` 核对。
+项目源码已发布到 GitHub。下方的固定提交对应本次实验使用的前端、后端、数据快照与数据库重建脚本。仓库首页提供部署说明。
 
-```text
-2f7f4346d1dff14a8570bd44d0e0d06b2d09e95d
-```
+- 仓库地址　[github.com/wilssssssson-create/Kinase_Atlas_bio3514](https://github.com/wilssssssson-create/Kinase_Atlas_bio3514)
+- 固定提交　[`2f7f4346d1dff14a8570bd44d0e0d06b2d09e95d`](https://github.com/wilssssssson-create/Kinase_Atlas_bio3514/tree/2f7f4346d1dff14a8570bd44d0e0d06b2d09e95d)
 
 ## 实验结论
 
@@ -420,6 +475,8 @@ curl -fsS 'http://127.0.0.1:8080/api/v1/genes?q=PDK1&species=9606'
 10. Ensembl、HGNC、3Dmol.js。 [Ensembl lookup](https://rest.ensembl.org/documentation/info/lookup_post) · [HGNC 档案](https://www.genenames.org/download/archive/) · [3Dmol.js](https://3dmol.csb.pitt.edu/doc/)
 
 
+
+{{< pagebreak >}}
 
 # 附录　数据与实验复核
 
