@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { aspects, day, num, url, useRequest } from './api'
+import { Boxes, Dna, BookOpenCheck, Network, Search as SearchIcon } from 'lucide-react'
 import ProteinAtlas from './protein-atlas'
 import { AspectSelect, GeneRows, Link, PageTitle, Pager, Router, State, Table } from './ui'
 
@@ -16,17 +17,25 @@ export function Search({ params }) {
     /^[A-Z0-9]{6}([A-Z0-9]{4})?$/.test(probe || '') ? '/proteins/' + probe : null)
 
   return <>
-    <PageTitle section="数据库 / 基因检索" title="人类激酶注释数据库">
-      按基因、蛋白质或 GO 术语查阅人类激酶的功能证据。
-    </PageTitle>
+    <section className="catalog-banner">
+      <div><p className="organism">Homo sapiens · Taxon 9606</p>
+        <h1>人类激酶注释数据库</h1>
+        <p>从基因名称追溯蛋白质结构、功能注释与文献证据。</p>
+      </div>
+      <Link className="model-link" to="/protein/P28482">
+        <img src="/mapk1.png" alt="" />
+        <span>探索 MAPK1 三维结构</span>
+      </Link>
+    </section>
     <div className="metrics">
       {[
-        ['审阅蛋白质', 'proteins', 'UniProtKB / Swiss-Prot'],
-        ['已映射基因', 'genes', 'HGNC 与 UniProtKB'],
-        ['GO 注释证据', 'annotations', '含 NOT 注释'],
-        ['已关联 GO 术语', 'terms', 'BP / CC / MF'],
-      ].map(([label, field, note]) => <div className="metric" key={field}>
-        <span>{label}</span><strong>{num(summary.value?.[field])}</strong><small>{note}</small>
+        ['审阅蛋白质', 'proteins', Boxes],
+        ['已映射基因', 'genes', Dna],
+        ['GO 注释证据', 'annotations', BookOpenCheck],
+        ['已关联 GO 术语', 'terms', Network],
+      ].map(([label, field, Icon]) => <div className="metric" key={field}>
+        <Icon size={24} aria-hidden="true" />
+        <span>{label}</span><strong>{num(summary.value?.[field])}</strong>
       </div>)}
     </div>
     {summary.error && <p className="alert" role="alert">{summary.error.message}</p>}
@@ -45,16 +54,15 @@ export function Search({ params }) {
         </select></div>
         <div className="field"><label htmlFor="go">正向 GO 注释</label>
           <input id="go" value={go} onChange={event => setGo(event.target.value)} placeholder="GO:0004674" maxLength={10} /></div>
-        <button className="button primary" type="submit">搜索</button>
+        <button className="button primary" type="submit"><SearchIcon size={17} aria-hidden="true" />搜索</button>
       </form>
       <div className="sample-links"><span>试试</span>{['PDK1', 'MAPK1', 'P28482'].map(item => <Link className="chip code" key={item} to={url('/', { q: item, species })}>{item}</Link>)}
         <Link className="chip code" to={url('/', { go: 'GO:0004674', species })}>GO:0004674</Link>
-        <Link className="chip atlas-entry" to="/protein/P28482">查看 MAPK1 三维结构</Link>
         {(filters.q || filters.go) && <Link to="/" className="text-button">清空筛选</Link>}
       </div>
     </section>
     <section className="panel">
-      <div className="panel-heading"><div><h2>基因结果</h2><p>选择 accession 查看蛋白质详情和证据来源。</p></div>
+      <div className="panel-heading"><div><h2>基因结果</h2><p>点击 UniProt 编号查看结构、基因位置与 GO 证据。</p></div>
         {genes.value && <span className="badge">{num(genes.value.total)} 个基因</span>}</div>
       {unmapped.value && <p className="state">该蛋白质可直接查阅，当前快照缺少可用基因映射。{' '}
         <Link className="chip code" to={url('/protein/' + probe, { from: '/' + location.search })}>{probe}</Link></p>}

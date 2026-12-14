@@ -4,6 +4,14 @@
 
 当前快照包含 625 条审阅蛋白质、624 个已映射基因、49,625 条 GO 证据及 3,960 个关联术语。公开数据可直接查询。候选集合登录后按账号维护。运行时读取随源码交付的快照。蛋白质详情的图谱支持三维预测模型、残基轨道、基因组位置与 GO 细胞定位。
 
+## 项目目录
+
+- **提交文件**　[孙一鸣 · BIO3514 实验报告](submission/BIO3514-P01-孙一鸣-实验报告.pdf)
+- **课程与开题**　[课程说明](course/bio3514-bioinformatics-database-projects.qmd) · [开题报告](proposal/proposal-sunyiming.pdf) · [另一版开题稿](proposal/project.pdf)
+- **报告源稿**　[Quarto](docs/report.qmd) 及 `docs/media/` 的界面实测截图。
+- **开发与复现**　`frontend/`、`backend/`、`database/`、`data/`、`deploy/`、`scripts/`。
+- **归档**　`docs/history/` 保存先前展示材料，`releases/` 保存本机旧版压缩包。
+
 ## 启动、登录和停止
 
 ### Linux 本机
@@ -50,7 +58,7 @@ Nginx 保留 `/api/v1/` 前缀，静态资源由 Vite 构建产物提供。React
 3. 在 [MAPK1 的图谱](http://127.0.0.1:8080/protein/P28482) 旋转模型，选择“活性位点 · 149 aa”查看高亮。切到“基因组位置”和“细胞定位”，点击 cytosol 跳到 87 条 GO 证据。
 4. 在 GO 分析页点击“载入示例”，双 GO 返回 344 个 accession。改变分组，核对图表与计数。
 5. 登录后创建 A 和 B。为 A 添加 MAPK1 和 PDK1，为 B 添加 PDK1 和 PDPK1。编号取自基因检索页。重复加入 PDK1 会返回新增 0，比较两集合交集得到 PDK1。下载 CSV 核对 HGNC:8809 和 Q15118。
-6. 在导入溯源过滤“基因映射”，查看 P12532 的拒绝记录。批次页提供数据版本和文件 SHA-256。使用 [备用演示视频](docs/media/demo.mp4) 可回看流程。
+6. 在导入溯源过滤“基因映射”，查看 P12532 的拒绝记录。批次页提供数据版本和文件 SHA-256。
 
 ## 快照重建、验证和恢复
 
@@ -74,7 +82,7 @@ docker compose exec -T db pg_restore -U kinase_admin -d kinase_restore_demo \
 docker compose exec -T db psql -U kinase_admin -d kinase_restore_demo -X -v ON_ERROR_STOP=1 < database/verification.sql
 ```
 
-本机方案使用相同的 PostgreSQL 命令，连接为 127.0.0.1:55432、用户 `kinase_admin`、数据库 `kinase`，口令取 `.env` 的 `POSTGRES_PASSWORD`。备份可保存目录、证据、业务集合和账号散列。恢复库若要通过应用访问，用它的库名运行 bootstrap，重新应用网页角色授权并更新后端连接。向恢复库重新导入同一冻结文件会识别相同指纹。 [恢复实测](docs/restore-results.txt)
+本机方案使用相同的 PostgreSQL 命令，连接为 127.0.0.1:55432、用户 `kinase_admin`、数据库 `kinase`，口令取 `.env` 的 `POSTGRES_PASSWORD`。备份可保存目录、证据、业务集合和账号散列。恢复库若要通过应用访问，用它的库名运行 bootstrap，重新应用网页角色授权并更新后端连接。向恢复库重新导入同一冻结文件会识别相同指纹。 [恢复实测](docs/tests/restore-results.txt)
 
 集成测试须使用独立且名称以 `_test` 结尾的空库。使用本机 PostgreSQL 为例，先建立测试库，再将它以同一快照初始化。避免和其他初始化任务同时更新网页数据库角色的口令。
 
@@ -120,13 +128,15 @@ set +a
 
 | 材料 | 位置 |
 |---|---|
-| 项目报告 | [可编辑 QMD](docs/report.qmd) · [PDF](docs/report.pdf) |
-| 答辩 Slides | [可编辑 Typst](docs/slides.typ) · [PDF](docs/slides.pdf) |
-| 备用演示 | [视频](docs/media/demo.mp4) · [可复现浏览器脚本](scripts/browser_demo.py) |
-| 设计 | [ER 图](docs/er.svg) · [架构图](docs/architecture.svg) · [数据字典和去重规则](docs/data-dictionary.md) · [标识符映射](docs/identifier-map.tsv) |
-| API | [OpenAPI](docs/openapi.yaml) · [请求示例](docs/api-examples.md) |
+| 项目报告 | [可编辑 QMD](docs/report.qmd) · [PDF](submission/BIO3514-P01-孙一鸣-实验报告.pdf) |
+| 设计 | [ER 图](docs/design/er.svg) · [架构图](docs/design/architecture.svg) · [数据字典和去重规则](docs/design/data-dictionary.md) · [标识符映射](docs/design/identifier-map.tsv) |
+| API | [OpenAPI](docs/api/openapi.yaml) · [请求示例](docs/api/api-examples.md) |
 | 数据和重建 | [来源、许可、清单](data/README.md) · [DDL](database/001_schema.sql) · [迁移](database/migrations/) |
-| 实验记录 | [集成测试](docs/integration-results.txt) · [原生 SQL](docs/verification-results.txt) · [EXPLAIN](docs/query-plans.txt) · [恢复](docs/restore-results.txt) · [迁移](docs/migration-results.txt) |
-| 版本 | 本地 Git 标签 `v1.1.0`。可用 `git rev-parse v1.1.0^{commit}` 查询固定提交。Zip 归档由该标签生成。 |
+| 实验记录 | [集成测试](docs/tests/integration-results.txt) · [原生 SQL](docs/tests/verification-results.txt) · [EXPLAIN](docs/tests/query-plans.txt) · [恢复](docs/tests/restore-results.txt) · [迁移](docs/tests/migration-results.txt) |
 
-报告重建使用 `quarto render docs/report.qmd --to typst`，Slides 使用 `quarto typst compile docs/slides.typ docs/slides.pdf`。PDF 依赖 Noto Sans CJK SC 字体。当前交付为本地源码与可移交归档。
+在项目根目录重建报告，需要 Quarto、Typst 与 Noto Sans CJK SC 字体。
+
+```bash
+quarto render docs/report.qmd --to typst
+mv docs/report.pdf 'submission/BIO3514-P01-孙一鸣-实验报告.pdf'
+```

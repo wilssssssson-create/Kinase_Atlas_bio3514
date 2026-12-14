@@ -5,13 +5,14 @@ import { Search, Protein, Analysis } from './catalog'
 import { Collections } from './collections'
 import { Imports } from './imports'
 import { Link, PageTitle, Router } from './ui'
+import { Dna, Search as SearchIcon, ChartColumn, Folders, Database, UserRound } from 'lucide-react'
 import './style.css'
 
 const nav = [
-  ['/', '基因检索', '基因与蛋白质', '⌕'],
-  ['/analysis', 'GO 分析', '查找与汇总证据', '◫'],
-  ['/sets', '候选集合', '管理、比较与导出', '▤'],
-  ['/imports', '导入溯源', '来源版本与拒绝记录', '◴'],
+  ['/', '基因检索', SearchIcon],
+  ['/analysis', 'GO 分析', ChartColumn],
+  ['/sets', '候选集合', Folders],
+  ['/imports', '导入溯源', Database],
 ]
 
 function App() {
@@ -51,19 +52,14 @@ function App() {
   return <Router.Provider value={navigate}>
     <a className="skip" href="#content">跳转到内容</a>
     <header className="top">
-      <Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">K</span><span>Kinase Atlas</span></Link>
-      <p>BIO3514 · 数据库原理</p>
-      <Link className="top-action" to="/sets">{session.value?.username || '维护者登录'}</Link>
+      <Link className="brand" to="/"><Dna aria-hidden="true" size={32} />Kinase Atlas</Link>
+      <nav aria-label="主要导航">{nav.map(([target, label, Icon]) =>
+        <Link to={target} key={target} aria-current={active === target ? 'page' : undefined}>
+          <Icon size={18} aria-hidden="true" />{label}
+        </Link>)}</nav>
+      <Link className="top-action" to="/sets"><UserRound size={17} aria-hidden="true" />{session.value?.username || '维护者登录'}</Link>
     </header>
     <div className="layout">
-      <aside className="sidebar">
-        <p className="side-title">工作区</p>
-        <nav aria-label="主要导航">{nav.map(([target, text, secondary, icon]) => <Link to={target} key={target}
-          className={active === target ? 'nav-link current' : 'nav-link'} aria-current={active === target ? 'page' : undefined}>
-          <span className="nav-icon" aria-hidden="true">{icon}</span><span>{text}<small>{secondary}</small></span>
-        </Link>)}</nav>
-        <div className="sidebar-meta"><span>数据范围</span><strong>Homo sapiens</strong><small>NCBI Taxonomy 9606</small></div>
-      </aside>
       <main id="content">{component}
         <footer><span>Kinase Atlas</span><span>数据来源 UniProtKB · QuickGO · Gene Ontology</span></footer>
       </main>

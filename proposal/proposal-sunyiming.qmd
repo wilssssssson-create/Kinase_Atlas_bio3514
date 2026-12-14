@@ -1,0 +1,107 @@
+---
+title: "BIO3514 数据库原理课程项目开题报告"
+subtitle: "人类蛋白质激酶的基因—功能注释与候选集合数据库"
+author: "孙一鸣"
+date: "2026-10-20"
+lang: zh-CN
+number-sections: true
+format:
+  html:
+    theme: cosmo
+    embed-resources: true
+    toc: false
+    fontsize: 10.5pt
+  pdf:
+    pdf-engine: xelatex
+    documentclass: ctexart
+    papersize: a4
+    fontsize: 10.5pt
+    geometry: [margin=1.6cm]
+    colorlinks: true
+  typst:
+    papersize: a4
+    margin:
+      x: 1.55cm
+      y: 1.35cm
+    mainfont: "SimSun"
+    fontsize: 10pt
+    include-in-header:
+      text: |
+        #set par(justify: false)
+---
+
+**课题 P01**　完成人：孙一鸣（一人独立完成）　主数据库：PostgreSQL　接口：REST `/api/v1/` JSON
+
+# 目标、数据与范围
+
+做一个本地 Web 数据库，服务人类蛋白质激酶的功能查阅：由基因符号、别名或稳定 ID 找到基因与蛋白质，查看 GO 注释证据，维护候选基因集合并做交并差，追溯导入批次。不离线转发外部网站完成核心功能；不实现 GO 祖先传播与功能富集。
+
+范围按一条可重复查询冻结。2026-10-15 核对 UniProt REST，发布 **2026_03**（发布日 2026-09-02）下命中 **625** 条 Swiss-Prot，落在课程建议的 200–1,000。物种为智人（NCBI Taxon 9606）。
+
+| 来源 | 用途与拟取字段 | 快照约定 |
+|:--|:--|:--|
+| UniProt REST（`uniprotkb`） | 蛋白质 accession、推荐名、基因主名与同义词、物种、可选 HGNC | 查询 `reviewed:true AND organism_id:9606 AND keyword:KW-0418`；保存检索式、访问日、发布版本与文件校验和 |
+| QuickGO Annotation API | 注释 ID、蛋白 ID、GO ID、名称、类别、qualifier、证据代码、文献、`assignedBy`、日期 | 按 625 个 accession 分页拉取；权威证据来源。抽查 MAPK1（P28482）为 326 条；同日 UniProt GO 交叉引用仅 65 条且每术语一行，故不以 UniProt 覆盖证据 |
+| GO 本体（随注释用到的术语） | GO ID、名称、命名空间（MF/BP/CC）、本体版本 | 只导入本子集实际出现的术语 |
+
+公开注释与本地集合分表；注释无改写接口。空结果表示本快照无符合口径的记录，不等于“没有该生物功能”。qualifier 含 `NOT` 的证据入库但默认不计入“具有该功能”。
+
+样例数据（别名冲突，可作验收夹具）：
+
+| UniProt | 主基因名 | 同义词 | 蛋白质推荐名（节选） |
+|:--|:--|:--|:--|
+| Q15118 | PDK1 | PDHK1 | [Pyruvate dehydrogenase ...] kinase isoform 1 |
+| O15530 | PDPK1 | PDK1 | 3-phosphoinositide-dependent protein kinase 1 |
+
+检索 `PDK1` 须同时返回二者。MAPK1 上同一 GO 可有多条证据，汇总时蛋白质按 accession 去重、注释按证据行计数。
+
+# 用户、业务问题与流程
+
+**查阅者**：检索、详情、汇总、比较集合并导出。**维护者**：另可创建/维护本人集合、查看导入批次。写接口后端鉴权；数据库用应用账户，口令不进前端或仓库。
+
+| 问题 | 输入 → 输出粒度 | 关联、分页与口径 |
+|:--|:--|:--|
+| Q1 名字对应哪些基因？ | 符号/别名/ID → 基因行（附别名与 accession） | 物种固定智人；按稳定 ID 排序分页。别名可一对多。无命中返回空页 |
+| Q2 有哪些功能证据？ | accession → 证据一行 | 关联 GO 术语与文献；按类别、证据代码、文献排序并分页。同一蛋白—GO 保留多证据；缺失字段存 NULL，不用 `""`/`0` 顶替 |
+| Q3 同时具有两 GO？ | 两 GO ID → 蛋白质一行 | 库内 `INTERSECT`/分组；只计直接且不含 `NOT` 的注释；多证据不重复计蛋白 |
+| Q4 证据规模？ | 类别或证据代码 → 分组行 | 蛋白质数 `COUNT(DISTINCT)`，注释数按行。历史以导入批次版本为准 |
+| Q5 两集合交并差？ | 两 `set_id` → 基因及来源 ID | 成员唯一；空集合得空结果；导出含 HGNC/accession |
+| Q6 导入拒绝了什么？ | 批次号 → 来源 ID 与原因 | 未映射 ≠ 无功能；重复快照幂等，不新增证据行 |
+
+三条流程。（1）查阅：输入 `PDK1`，得 Q15118 与 O15530，再进蛋白质看映射、证据与批次。（2）建集合：维护者登录后创建集合，按基因 ID 批量加入；`(set_id, gene_id)` 唯一，重复加入不增行；与另一集合比较并导出。（3）导入：读冻结快照 → 校验、去重、写入 → 报告输入/成功/重复/拒绝/更新；同校验和再导入不新增证据；失败整批回滚。公开来源与人工集合可区分；新快照按业务键更新，被替换内容写入 `annotation_revision`。
+
+# 数据库设计
+
+选用 **PostgreSQL（路线 A）**。理由对应访问模式：别名与双 GO、集合交并差需要多表连接与集合运算；导入与加成员要一次改多表，适合单库事务；证据按行增长，独立成表而非塞进文档数组。不引入 MongoDB/Neo4j/缓存作权威库。
+
+| 对象 | 一行表示 | 身份与约束要点 |
+|:--|:--|:--|
+| `species` / `gene` | 物种；一个基因 | 候选键为命名空间＋来源 ID（优先 HGNC）；符号只作展示，不作全局唯一键 |
+| `gene_alias` | 一个别名 | 别名可重复（如 PDK1）；不强制别名全局唯一 |
+| `protein` | 一条 Swiss-Prot 主记录 | `(UniProtKB, accession)` 唯一 |
+| `gene_protein` | 一条基因—蛋白质映射 | 多对多，保留映射来源；即使本快照近似一对一也保持表结构 |
+| `go_term` | 一个用到的 GO 术语 | GO ID；含名称、类别、本体版本 |
+| `annotation` | 一条注释证据 | 优先 QuickGO 注释 ID；候选键含蛋白、GO、qualifier、证据代码、文献、`assigned_by`。禁止仅按蛋白＋GO 去重 |
+| `gene_set` / `member` | 用户集合；一名基因成员 | 用户下集合名唯一；`(set_id, gene_id)` 唯一；成员须为已有基因且集合属当前维护者 |
+| `import_batch` / `import_rejection` | 一次导入；一条拒绝 | 来源、地址、日期、版本、校验和、计数；拒绝原因可查 |
+
+`app_user` 仅登录，不替代业务建模。外键：仍被注释引用的蛋白质拒删；删集合级联成员；批次与公开注释不做业务删除。`annotation` 不冗余存基因符号与蛋白名，避免部分依赖。摘要与集合比较查询时用 SQL 计算。索引覆盖别名、accession、`annotation(protein_id)`、`annotation(go_id)`、集合成员；对别名检索与双 GO 做 `EXPLAIN (ANALYZE, BUFFERS)`。模式演进示例：为 `go_term` 增加 `is_obsolete`，旧行默认假。
+
+| 操作 | 读 / 写 | 频率、返回与一致性 |
+|:--|:--|:--|
+| 别名检索、注释详情 | 基因—别名—蛋白—注释 / 无 | 高；分页或单蛋白数十至数百行；读当前快照即可 |
+| 双 GO、分组汇总 | 注释（＋术语）/ 无 | 中；去重与分组在 SQL 完成，不在前端筛全库 |
+| 维护成员 | 基因、集合 / 集合与成员 | 低；单事务；唯一约束处理并发重复 |
+| 导入快照 | 业务表 / 业务表、批次、修订、拒绝 | 低；失败整批回滚；同快照幂等 |
+
+# 技术、完成内容与安排
+
+前后端解耦：仓库分 `frontend/` 与 `backend/`。后端 Python、Flask、Flask-RESTful、psycopg，参数化 SQL；先交付 OpenAPI 与示例 JSON。接口覆盖基因检索、蛋白详情、注释列表、双 GO、汇总、创建集合、批量加入、集合比较、导入批次（补齐至≥8 个方法—路径组合）；列表固定排序与分页，错误区分参数、权限、不存在与业务冲突。前端 React＋Vite：检索、详情、汇总/比较、集合管理、导入报告（≥4 类页面）；筛选翻页保留，图与表同条件。Docker Compose 跑 PostgreSQL、Gunicorn、Nginx；Nginx 静态前端并反代 `/api/v1/`。交付 DDL、数据字典、快照与校验和、导入脚本、空库重建与一次备份恢复。结项另交 P01 附加材料：标识符映射表、注释去重规则、三组集合运算手工核对。
+
+| 周次 | 本人完成内容 |
+|:--|:--|
+| 1–2 | 冻结 625 accession 与小样本；DDL、数据字典、OpenAPI、模拟 JSON |
+| 3–4 | 幂等导入、Q1–Q6 原生 SQL、集合事务、权限；React 主流程联调 |
+| 5–6 | Nginx 部署、索引与回滚/并发测试、备份恢复、报告、Slides、演示 |
+
+一人承担建模与数据、后端、前端、部署与测试；每阶段保留可核验产物（脚本、接口测试、页面联调记录）。扩展（祖先传播、富集）不做，以免挤占核心数据库工作。

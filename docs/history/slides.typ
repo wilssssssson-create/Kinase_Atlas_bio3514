@@ -83,7 +83,7 @@
 ])
 
 #slide([实体、证据与集合的关系], [概念设计], [
-  #align(center, image("er.svg", height: 98mm))
+  #align(center, image("../design/er.svg", height: 98mm))
 ])
 
 #slide([关键关系符合第三范式], [逻辑设计], [
@@ -100,7 +100,7 @@
 ])
 
 #slide([前后端解耦，API 同源部署], [系统架构], [
-  #align(center, image("architecture.svg", width: 83%))
+  #align(center, image("../design/architecture.svg", width: 83%))
   #v(8pt)
   - React 和 Vite 独立构建，URL 保存筛选与分页。
   - Flask-RESTful 提供 25 个方法—路径组合。psycopg 绑定参数。
@@ -145,8 +145,8 @@
 
 #slide([从检索结果进入证据详情], [业务演示], [
   #grid(columns: (1fr, 1fr), gutter: 10pt,
-    [#image("media/search.png", width: 84%) #v(3pt) #text(size: 13pt)[PDK1 检索得到 Q15118 与 O15530。]],
-    [#image("media/evidence.png", width: 84%) #v(3pt) #text(size: 13pt)[P28482 的 GO 证据显示术语、关系、机构和批次。]]
+    [#image("../media/search.png", width: 84%) #v(3pt) #text(size: 13pt)[PDK1 检索得到 Q15118 与 O15530。]],
+    [#image("../media/evidence.png", width: 84%) #v(3pt) #text(size: 13pt)[P28482 的 GO 证据显示术语、关系、机构和批次。]]
   )
   #v(10pt)
   #take-away[同一筛选条件可保存在 URL，详情跳转后可回到原列表。]
@@ -154,8 +154,8 @@
 
 #slide([从残基到染色体的蛋白质图谱], [图谱联动], [
   #grid(columns: (1.1fr, 1fr), gutter: 10pt,
-    [#image("media/structure.png", width: 90%) #v(2pt) #text(size: 13pt)[P28482：第 149 位活性位点在模型中高亮。]],
-    [#image("media/genome.png", width: 90%) #v(2pt) #text(size: 13pt)[MAPK1：Chr 22 负链与 9 段 canonical transcript 外显子。]]
+    [#image("../media/structure.png", width: 90%) #v(2pt) #text(size: 13pt)[P28482：第 149 位活性位点在模型中高亮。]],
+    [#image("../media/genome.png", width: 90%) #v(2pt) #text(size: 13pt)[MAPK1：Chr 22 负链与 9 段 canonical transcript 外显子。]]
   )
   #v(6pt)
   18 个 AlphaFold 预测模型可离线使用。624 个基因具有定位数据。点击细胞组分可查阅对应的原始 GO 证据。

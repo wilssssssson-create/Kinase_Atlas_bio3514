@@ -27,6 +27,6 @@ test_26_structure_delivery_and_missing_location (test_integration.Integration.te
 test_27_visualization_import_is_idempotent_and_checks_catalogue (test_integration.Integration.test_27_visualization_import_is_idempotent_and_checks_catalogue) ... ok
 
 ----------------------------------------------------------------------
-Ran 27 tests in 17.945s
+Ran 27 tests in 20.728s
 
 OK

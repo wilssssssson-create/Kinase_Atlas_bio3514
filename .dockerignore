@@ -8,7 +8,10 @@ frontend/dist
 docs
 *.qmd
 *.pdf
-/proposal-sunyiming.html
+proposal
+course
+releases
+submission
 *.zip
 *.dump
 .local

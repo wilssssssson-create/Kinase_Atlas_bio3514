@@ -27,7 +27,7 @@
 
 - [标识符映射表](identifier-map.tsv)记录 625 个 accession、当前基因来源 ID、可用别名及未映射条目。来源规则与具体映射来自数据库查询。
 - 去重首先使用 QuickGO 行 ID。来源 ID 缺失时，SHA-256 覆盖 accession、GO ID、关系、NOT 标志、GO/ECO 证据代码、参考 ID、提供者、日期和上下文。来源 ID 相同时，字段值全同才合并。同一 ID 出现不同值时整批回滚。不同来源 ID 的证据分别保留，即使同一蛋白质、术语、证据代码和参考 ID 重复出现。
-- 业务集合手工取 A = {MAPK1, PDK1}，B = {PDK1, PDPK1}。交集为 {PDK1}，并集为 {MAPK1, PDK1, PDPK1}，A − B 为 {MAPK1}，B − A 为 {PDPK1}。[原生 SQL 输出](verification-results.txt)和集成测试核对上述结果。
+- 业务集合手工取 A = {MAPK1, PDK1}，B = {PDK1, PDPK1}。交集为 {PDK1}，并集为 {MAPK1, PDK1, PDPK1}，A − B 为 {MAPK1}，B − A 为 {PDPK1}。[原生 SQL 输出](../tests/verification-results.txt)和集成测试核对上述结果。
 - `P28482` 在 GO:0004674 有 8 条直接正向证据。 `Q9Y6S9` 在 GO:0004672 有 3 条 NOT 与 0 条正向证据。`Q13670` 当前无证据。开放世界语义要求把注释缺失与显式否定区分开。
 
 ## 可视化补充关系
